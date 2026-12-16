@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+DIARIO.md
+anim/
+test-results/
+playwright-report/
+fixtures/raw/
+*.tsbuildinfo
+next-env.d.ts

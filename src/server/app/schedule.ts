@@ -2,7 +2,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { evaluateWeek } from "../rules/engine.ts";
 import { decidePublish } from "../rules/publish.ts";
-import { addDays, isoWeekday, localDateOf, zonedTimeToInstant } from "../rules/time.ts";
+import { addDays, isCalendarDate, isoWeekday, localDateOf, zonedTimeToInstant } from "../rules/time.ts";
 import { STATIONS, type Finding, type Shift, type Station } from "../rules/types.ts";
 import { requireRole, type RequestContext } from "./context.ts";
 import { canPublish, currentEntitlement, requireWritable } from "./entitlement.ts";
@@ -12,7 +12,7 @@ import { loadPolicy } from "./policy.ts";
 const DAY_MS = 86_400_000;
 export const MAX_SHIFT_HOURS = 16;
 
-const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const localDate = z.string().refine(isCalendarDate, "not a calendar date (YYYY-MM-DD)");
 const localTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const monday = localDate.refine((d) => {
   try {

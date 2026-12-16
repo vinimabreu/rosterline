@@ -49,3 +49,20 @@ test("malformed input is rejected", () => {
   assert.throws(() => zonedTimeToInstant("2026-1-5", "09:00", NY), RangeError);
   assert.throws(() => zonedTimeToInstant("2026-01-05", "24:00", NY), RangeError);
 });
+
+test("only dates that exist on the calendar are accepted", async () => {
+  const { isCalendarDate } = await import("../../src/server/rules/time.ts");
+  for (const ok of ["2026-12-21", "2028-02-29", "2026-01-31"]) assert.equal(isCalendarDate(ok), true, ok);
+  for (const bad of ["2026-02-31", "2026-02-29", "2026-13-01", "2026-00-10", "2026-12-32", "2026-1-05", "26-12-21", "2026-12-21T00:00"]) {
+    assert.equal(isCalendarDate(bad), false, bad);
+  }
+});
+
+test("shift and week inputs refuse dates that roll over to another month", async () => {
+  const { ShiftInput, WeekQuery } = await import("../../src/server/app/schedule.ts");
+  const base = { locationId: "6f1d7a52-3c1e-4f0b-9a55-0c3f5b6a7e11", personId: "6f1d7a52-3c1e-4f0b-9a55-0c3f5b6a7e12", station: "line", start: "09:00", end: "17:00" };
+  assert.equal(ShiftInput.safeParse({ ...base, date: "2026-12-22" }).success, true);
+  assert.equal(ShiftInput.safeParse({ ...base, date: "2026-02-31" }).success, false);
+  assert.equal(WeekQuery.safeParse({ locationId: base.locationId, weekStart: "2026-12-21" }).success, true);
+  assert.equal(WeekQuery.safeParse({ locationId: base.locationId, weekStart: "2026-02-30" }).success, false, "would roll to Monday March 2");
+});

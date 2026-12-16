@@ -17,7 +17,9 @@
     "test": "node --import ./test/support/no-network.ts --test 'test/unit/**/*.test.ts'",
     "test:db": "node --import ./test/support/no-network.ts --test --test-concurrency=1 'test/db/**/*.test.ts'",
     "db:migrate": "node src/server/db/migrate-cli.ts",
-    "stripe:seed": "node --env-file=.env src/server/billing/seed-cli.ts"
+    "stripe:seed": "node --env-file=.env src/server/billing/seed-cli.ts",
+    "stripe:portal": "node --env-file=.env src/server/billing/portal-cli.ts",
+    "db:seed": "node src/server/seed/demo-cli.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.113",

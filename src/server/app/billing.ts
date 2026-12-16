@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { z } from "zod";
 import { activePriceId, checkoutSessionParams } from "../billing/checkout.ts";
 import { PLAN_CATALOG } from "../billing/plans.ts";
+import { findPortalConfiguration } from "../billing/portal.ts";
 import { requireRole, withSession } from "./context.ts";
 import { currentEntitlement } from "./entitlement.ts";
 import { AppError } from "./errors.ts";
@@ -15,6 +16,9 @@ export interface BillingLinks {
 }
 
 export function stripeBillingLinks(stripe: Stripe): BillingLinks {
+  // The app's own portal configuration, found once by its metadata. Sessions always
+  // name it, so the account's default configuration never decides what customers see.
+  let configuration: Promise<string | null> | null = null;
   return {
     priceId: (lookupKey) => activePriceId(stripe, lookupKey),
     async checkoutUrl(params) {
@@ -23,7 +27,16 @@ export function stripeBillingLinks(stripe: Stripe): BillingLinks {
       return session.url;
     },
     async portalUrl(customer, returnUrl) {
-      return (await stripe.billingPortal.sessions.create({ customer, return_url: returnUrl })).url;
+      const lookup = (configuration ??= findPortalConfiguration(stripe));
+      const id = await lookup.catch((error: unknown) => {
+        configuration = null;
+        throw error;
+      });
+      if (!id) {
+        configuration = null;
+        throw new AppError("not_configured", "the billing portal is not set up yet (npm run stripe:portal)");
+      }
+      return (await stripe.billingPortal.sessions.create({ customer, return_url: returnUrl, configuration: id })).url;
     },
   };
 }

@@ -63,7 +63,8 @@ export async function askAssistant({ model, facts, question, knownNames, abortSi
     // A retry is another paid request; the caller decides whether to ask again.
     maxRetries: 0,
     providerOptions: {
-      openai: { store: false, reasoningEffort: "low" },
+      // gpt-5.4-mini takes function tools on Chat Completions only with reasoning off.
+      openai: { store: false, reasoningEffort: "none" },
       google: { thinkingConfig: { thinkingLevel: "minimal" } },
     },
     ...(abortSignal ? { abortSignal } : {}),

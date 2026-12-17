@@ -233,7 +233,9 @@ function PublishPanel({ page }: { page: Page }) {
           I saw the {page.yellow} yellow finding{page.yellow === 1 ? "" : "s"}.
         </label>
       ) : null}
-      {!page.access.canPublish ? <p className="muted">Publishing needs a plan. Drafts are saved as you go.</p> : null}
+      {!page.access.canPublish ? (
+        <p className="muted">{page.access.canWrite ? "Publishing needs a plan. Drafts are saved as you go." : "Editing and publishing need an active plan."}</p>
+      ) : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
       {done ? <p className="notice info">{done}</p> : null}
       <button type="button" disabled={busy || !page.access.canPublish} onClick={() => void publish()} data-testid="publish-button">

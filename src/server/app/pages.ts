@@ -1,11 +1,14 @@
 import type pg from "pg";
-import { addDays, isCalendarDate, isoWeekday, localDateOf, localTimeOf, weekStartOf, type LocalDate, type LocalTime } from "../rules/time.ts";
-import type { Severity, Station } from "../rules/types.ts";
+import { addDays, isCalendarDate, localDateOf, localTimeOf, weekStartOf, type LocalDate, type LocalTime } from "../rules/time.ts";
+import type { Station } from "../rules/types.ts";
 import { withSession, type RequestContext, type Role } from "./context.ts";
 import { listPeople } from "./directory.ts";
-import { canPublish, currentEntitlement } from "./entitlement.ts";
+import { canExport, canPublish, currentEntitlement } from "./entitlement.ts";
 import { AppError } from "./errors.ts";
 import { myShifts, weekView } from "./schedule.ts";
+import { dayLabel, weekDays, weekSheet, type SheetFinding, type SheetRow } from "./week-sheet.ts";
+
+export { dayLabel, hoursLabel, type GridShift } from "./week-sheet.ts";
 
 /**
  * What each page shows, computed on the server in the organization's time zone. Pages
@@ -28,20 +31,6 @@ async function gated<T>(pool: pg.Pool, token: string | null, roles: readonly Rol
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-
-/** "Mon Dec 21" for a local date. Pure string work, no time zone involved. */
-export function dayLabel(date: LocalDate): string {
-  const [, m, d] = date.split("-").map(Number) as [number, number, number];
-  return `${WEEKDAYS[isoWeekday(date) - 1]} ${MONTHS[m - 1]} ${d}`;
-}
-
-/** "40 h" or "42.5 h": durations kept short for the grid. */
-export function hoursLabel(minutes: number): string {
-  const h = minutes / 60;
-  return Number.isInteger(h) ? `${h} h` : `${Math.round(h * 10) / 10} h`;
-}
 
 async function orgOf(client: pg.PoolClient, orgId: string) {
   const { rows } = await client.query<{ name: string; time_zone: string }>("select name, time_zone from organizations where id = $1", [orgId]);
@@ -68,18 +57,6 @@ export async function homeTarget(pool: pg.Pool, token: string | null): Promise<"
   return s.role === "staff" ? "/my-shifts" : "/schedule";
 }
 
-export interface GridShift {
-  id: string;
-  personId: string;
-  station: Station;
-  date: LocalDate;
-  start: LocalTime;
-  end: LocalTime;
-  endsNextDay: boolean;
-  hours: string;
-  /** Part of a red or invalid finding about a person (coverage gaps are about the day). */
-  flagged: boolean;
-}
 
 export interface SchedulePage {
   kind: "ok";
@@ -91,13 +68,13 @@ export interface SchedulePage {
   prevWeek: LocalDate;
   nextWeek: LocalDate;
   days: Array<{ date: LocalDate; label: string }>;
-  rows: Array<{ personId: string; personName: string; hours: string; cells: GridShift[][] }>;
+  rows: SheetRow[];
   people: Array<{ id: string; name: string }>;
-  findings: Array<{ severity: Severity; ruleId: string; date: LocalDate; message: string }>;
+  findings: SheetFinding[];
   red: number;
   yellow: number;
   publication: { publishedAt: string; override: boolean; changedSince: boolean } | null;
-  access: { mode: string; plan: string | null; banner: string | null; canWrite: boolean; canPublish: boolean };
+  access: { mode: string; plan: string | null; banner: string | null; canWrite: boolean; canPublish: boolean; canExportCsv: boolean; canExportPdf: boolean };
 }
 
 /**
@@ -116,10 +93,7 @@ export async function schedulePageState(
     const locations = (await client.query<{ id: string; name: string }>("select id, name from locations order by name, id")).rows;
     const weekStart = params.week && isCalendarDate(params.week) ? weekStartOf(params.week) : weekStartOf(localDateOf(now, timeZone));
     const location = locations.find((l) => params.location && UUID_RE.test(params.location) && l.id === params.location) ?? locations[0] ?? null;
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const date = addDays(weekStart, i);
-      return { date, label: dayLabel(date) };
-    });
+    const days = weekDays(weekStart);
     const entitlement = await currentEntitlement(client);
     const access = {
       mode: entitlement.mode,
@@ -127,46 +101,14 @@ export async function schedulePageState(
       banner: entitlement.banner,
       canWrite: entitlement.mode !== "read_only",
       canPublish: canPublish(entitlement),
+      canExportCsv: canExport(entitlement, "csv"),
+      canExportPdf: canExport(entitlement, "pdf"),
     };
     const base = { kind: "ok" as const, role: ctx.role, timeZone, locations, weekStart, prevWeek: addDays(weekStart, -7), nextWeek: addDays(weekStart, 7), days, access };
     if (!location) return { ...base, location: null, rows: [], people: [], findings: [], red: 0, yellow: 0, publication: null };
 
     const view = await weekView(ctx, client, { locationId: location.id, weekStart });
-    // Coverage findings list the shifts that were on the floor, which are not at fault.
-    const flagged = new Set(view.findings.filter((f) => f.severity !== "yellow" && f.ruleId !== "coverage").flatMap((f) => f.shiftIds));
-    const byPerson = new Map<string, { personName: string; minutes: number; cells: GridShift[][] }>();
-    for (const s of view.shifts) {
-      const start = Date.parse(s.start);
-      const end = Date.parse(s.end);
-      const date = localDateOf(start, timeZone);
-      const day = days.findIndex((d) => d.date === date);
-      if (day < 0) continue; // starts the Sunday before: it belongs to last week's grid
-      const row = byPerson.get(s.personId) ?? { personName: s.personName, minutes: 0, cells: days.map(() => []) };
-      row.minutes += (end - start) / 60_000;
-      row.cells[day]?.push({
-        id: s.id,
-        personId: s.personId,
-        station: s.station,
-        date,
-        start: localTimeOf(start, timeZone),
-        end: localTimeOf(end, timeZone),
-        endsNextDay: localDateOf(end, timeZone) > date,
-        hours: hoursLabel((end - start) / 60_000),
-        flagged: flagged.has(s.id),
-      });
-      byPerson.set(s.personId, row);
-    }
-    const rows = [...byPerson]
-      .map(([personId, r]) => ({ personId, personName: r.personName, hours: hoursLabel(r.minutes), cells: r.cells }))
-      .sort((a, b) => a.personName.localeCompare(b.personName) || a.personId.localeCompare(b.personId));
-    // The engine does not know names; a finding about a person says whose it is.
-    const names = new Map(view.people.map((p) => [p.id, p.name]));
-    const findings = view.findings.map((f) => ({
-      severity: f.severity,
-      ruleId: f.ruleId,
-      date: f.date,
-      message: f.personId ? `${names.get(f.personId) ?? "Unknown person"}: ${f.message}` : f.message,
-    }));
+    const sheet = weekSheet(view, timeZone);
     const publication = view.publication
       ? {
           publishedAt: `${localDateOf(Date.parse(view.publication.publishedAt), timeZone)} ${localTimeOf(Date.parse(view.publication.publishedAt), timeZone)}`,
@@ -174,16 +116,7 @@ export async function schedulePageState(
           changedSince: view.publication.changedSince,
         }
       : null;
-    return {
-      ...base,
-      location,
-      rows,
-      people: view.people,
-      findings,
-      red: findings.filter((f) => f.severity === "red").length,
-      yellow: findings.filter((f) => f.severity === "yellow").length,
-      publication,
-    };
+    return { ...base, location, rows: sheet.rows, people: view.people, findings: sheet.findings, red: sheet.red, yellow: sheet.yellow, publication };
   });
 }
 

@@ -2,7 +2,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { evaluateWeek } from "../rules/engine.ts";
 import { decidePublish } from "../rules/publish.ts";
-import { addDays, isCalendarDate, isoWeekday, localDateOf, zonedTimeToInstant } from "../rules/time.ts";
+import { addDays, isCalendarDate, isoWeekday, localDateOf, weekStartOf, zonedTimeToInstant } from "../rules/time.ts";
 import { STATIONS, type Finding, type Shift, type Station } from "../rules/types.ts";
 import { requireRole, type RequestContext } from "./context.ts";
 import { canPublish, currentEntitlement, requireWritable } from "./entitlement.ts";
@@ -83,6 +83,13 @@ function weekBounds(weekStart: string, timeZone: string) {
 }
 
 /**
+ * A shift belongs to the week of the local day it starts on, like a dinner that runs
+ * past midnight belongs to the day it opened. A Sunday 22:00 to Monday 02:00 shift is
+ * last week's, so it is listed, published and exported once, never in both weeks.
+ */
+export const startsInWeek = (startMs: number, bounds: { start: number; end: number }) => startMs >= bounds.start && startMs < bounds.end;
+
+/**
  * All shifts of the organization near the week. Rest and weekly hours are per person
  * across every location, and a shift late on the Sunday before counts for Monday's
  * rest, so the window reaches one day past each edge.
@@ -136,7 +143,7 @@ export async function weekView(ctx: RequestContext, client: pg.PoolClient, query
   const bounds = weekBounds(query.weekStart, policy.timeZone);
   const rows = await shiftsAround(client, bounds.start, bounds.end);
   const findings = findingsFor(evaluateWeek({ weekStart: query.weekStart, policy, shifts: rows.map(toShift) }), location.id, rows);
-  const shifts = rows.filter((r) => r.location_id === location.id && r.starts_at.getTime() < bounds.end && r.ends_at.getTime() > bounds.start).map(toView);
+  const shifts = rows.filter((r) => r.location_id === location.id && startsInWeek(r.starts_at.getTime(), bounds)).map(toView);
   const people = await client.query<{ id: string; display_name: string }>("select id, display_name from people order by display_name");
   const published = await latestPublication(client, location.id, query.weekStart);
   return {
@@ -229,7 +236,7 @@ export async function publishWeek(ctx: RequestContext, client: pg.PoolClient, in
     ...(input.acknowledgedYellow === undefined ? {} : { acknowledgedYellow: input.acknowledgedYellow }),
   });
   if (!decision.allowed) throw new AppError("publish_blocked", decision.reason, { reason: decision.reason, findings });
-  const snapshot = rows.filter((r) => r.location_id === location.id && r.starts_at.getTime() < bounds.end && r.ends_at.getTime() > bounds.start).map(toView);
+  const snapshot = rows.filter((r) => r.location_id === location.id && startsInWeek(r.starts_at.getTime(), bounds)).map(toView);
   const red = findings.filter((f) => f.severity === "red").length;
   const yellow = findings.filter((f) => f.severity === "yellow").length;
   const { rows: inserted } = await client.query<{ id: string; published_at: Date }>(
@@ -257,17 +264,25 @@ export async function publishWeek(ctx: RequestContext, client: pg.PoolClient, in
 export async function myShifts(ctx: RequestContext, client: pg.PoolClient, now = Date.now()) {
   if (!ctx.personId) return { shifts: [] as Array<ShiftView & { locationName: string; weekStart: string }> };
   const tz = await orgTimeZone(client, ctx.orgId);
-  const thisWeek = localDateOf(now, tz);
-  const from = addDays(thisWeek, 1 - isoWeekday(thisWeek));
+  const today = localDateOf(now, tz);
+  const from = addDays(today, 1 - isoWeekday(today));
   const { rows } = await client.query<{ location_id: string; location_name: string; week_start: string; shifts_snapshot: ShiftView[] }>(
     `select distinct on (w.location_id, w.week_start) w.location_id, l.name as location_name, w.week_start::text, w.shifts_snapshot
        from week_publications w join locations l on l.id = w.location_id
       where w.week_start >= $1
       order by w.location_id, w.week_start, w.published_at desc`,
-    [from],
+    [addDays(from, -7)],
   );
+  // This week and later, plus last week's shifts still running (Sunday night into Monday).
+  // Snapshots published before the week rule above could hold a Sunday-night shift in
+  // two weeks; each shift is shown only under the week it starts in.
   const shifts = rows
-    .flatMap((r) => r.shifts_snapshot.filter((s) => s.personId === ctx.personId).map((s) => ({ ...s, locationName: r.location_name, weekStart: r.week_start })))
+    .flatMap((r) =>
+      r.shifts_snapshot
+        .filter((s) => s.personId === ctx.personId && weekStartOf(localDateOf(Date.parse(s.start), tz)) === r.week_start)
+        .filter((s) => r.week_start >= from || Date.parse(s.end) > now)
+        .map((s) => ({ ...s, locationName: r.location_name, weekStart: r.week_start })),
+    )
     .sort((a, b) => a.start.localeCompare(b.start));
   return { shifts };
 }

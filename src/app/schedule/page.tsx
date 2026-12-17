@@ -14,6 +14,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
   if (page.kind === "forbidden") redirect("/my-shifts");
 
   const href = (location: string | undefined, week: string) => `/schedule?${new URLSearchParams({ ...(location ? { location } : {}), week })}`;
+  const exportHref = (locationId: string, format: "csv" | "pdf") => `/api/export/${format}?${new URLSearchParams({ locationId, weekStart: page.weekStart })}`;
   const location = page.location;
   return (
     <main>
@@ -42,6 +43,27 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
       <p className="muted">Times are {page.timeZone} time.</p>
       {location ? (
         <>
+          <div className="toolbar" data-testid="exports">
+            <span className="muted">Export this week:</span>
+            {page.access.canExportCsv ? (
+              <a className="pill" href={exportHref(location.id, "csv")} download data-testid="export-csv">
+                CSV
+              </a>
+            ) : (
+              <span className="pill disabled" title="Exports come with a plan">
+                CSV
+              </span>
+            )}
+            {page.access.canExportPdf ? (
+              <a className="pill" href={exportHref(location.id, "pdf")} download data-testid="export-pdf">
+                PDF
+              </a>
+            ) : (
+              <span className="pill disabled" title={page.access.canExportCsv ? "PDF export is part of the Pro plan" : "Exports come with a plan"}>
+                PDF{page.access.canExportCsv ? " (Pro)" : ""}
+              </span>
+            )}
+          </div>
           <div className="card">
             <h2>
               Findings: {page.red} red, {page.yellow} yellow

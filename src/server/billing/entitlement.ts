@@ -4,7 +4,7 @@ import type { Plan } from "./plans.ts";
  * full: every feature of the plan.
  * grace: the plan keeps working while a failed payment is retried; the app shows a banner.
  * read_only: the organization can see its schedules but not change, publish or export them.
- * none: may set up and draft (locations, people, shifts) but not publish.
+ * none: may set up and draft (locations, people, shifts) but not publish or export.
  *       No paid access yet: the first payment never completed.
  */
 export type AccessMode = "full" | "grace" | "read_only" | "none";

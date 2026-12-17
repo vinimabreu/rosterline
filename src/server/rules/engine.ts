@@ -103,8 +103,11 @@ function personRules(person: string, shifts: Shift[], week: Interval, policy: Po
     if (!latest || shift.end > latest.end) latest = shift;
   }
 
-  const inWeek = sorted.filter((s) => overlaps(s, week));
-  const worked = unionWithin(inWeek, week).reduce((sum, i) => sum + minutes(i.end - i.start), 0);
+  // A shift counts in full in the week it starts, the way the schedule lists it, so the
+  // row total, the export and this finding show one number. This is the planning line;
+  // payroll still splits a Sunday-night shift at the workweek boundary.
+  const inWeek = sorted.filter((s) => s.start >= week.start && s.start < week.end);
+  const worked = unionWithin(inWeek, { start: Number.NEGATIVE_INFINITY, end: Number.POSITIVE_INFINITY }).reduce((sum, i) => sum + minutes(i.end - i.start), 0);
   const level: Severity | null =
     worked > policy.weeklyRedMinutes ? "red" : worked > policy.weeklyYellowMinutes ? "yellow" : null;
   if (level) {

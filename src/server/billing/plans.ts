@@ -16,6 +16,19 @@ export const PLAN_CATALOG: readonly PlanPrice[] = [
   { plan: "pro", lookupKey: "pro_monthly", productName: "Rosterline Pro", unitAmount: 7900, currency: "usd", interval: "month" },
 ];
 
+export type Feature = "csv_export" | "pdf_export";
+
+/** What each plan adds on top of scheduling and publishing, which every plan has. */
+export const PLAN_FEATURES: Readonly<Record<Plan, readonly Feature[]>> = {
+  starter: ["csv_export"],
+  pro: ["csv_export", "pdf_export"],
+};
+
+/** The cheapest plan in the catalog that includes the feature. */
+export function cheapestPlanWith(feature: Feature): Plan | null {
+  return [...PLAN_CATALOG].sort((a, b) => a.unitAmount - b.unitAmount).find((p) => PLAN_FEATURES[p.plan].includes(feature))?.plan ?? null;
+}
+
 /** Days of free trial a new organization gets, set on the Checkout Session. */
 export const TRIAL_DAYS = 14;
 

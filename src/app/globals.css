@@ -54,6 +54,7 @@ label.check { display: flex; gap: 0.5rem; align-items: center; color: var(--ink)
 .toolbar .spacer { flex: 1; }
 .pill { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--line); background: var(--paper); text-decoration: none; color: var(--ink); }
 .pill.current { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pill.disabled { opacity: 0.55; cursor: not-allowed; }
 
 .grid-wrap { overflow-x: auto; }
 table.grid { border-collapse: collapse; width: 100%; background: var(--paper); }

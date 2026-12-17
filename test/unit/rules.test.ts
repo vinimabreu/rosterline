@@ -64,12 +64,14 @@ test("weekly hours: exactly 50 h is yellow, one minute more is red", () => {
   assert.equal(at50plus[0]?.limit, 3000);
 });
 
-test("a shift crossing midnight into Monday is split between the two weeks", () => {
+test("a shift crossing midnight into Monday counts in full in the week it starts", () => {
   const days = ["21", "22", "23", "24"].map((d) => shift("ana", `2026-12-${d}`, "09:00", "18:30")); // 38 h
-  const overnight = shift("ana", "2026-12-27", "20:00", "04:00"); // Sunday 20:00 to Monday 04:00
+  const overnight = shift("ana", "2026-12-27", "20:00", "04:00"); // Sunday 20:00 to Monday 04:00, 8 h
   const shifts = [...days, overnight];
-  assert.deepEqual(ids(evaluateWeek({ weekStart: WEEK, policy: policy(), shifts })), ["weekly_hours:yellow:2520"]);
-  assert.deepEqual(evaluateWeek({ weekStart: "2026-12-28", policy: policy(), shifts }), []);
+  assert.deepEqual(ids(evaluateWeek({ weekStart: WEEK, policy: policy(), shifts })), ["weekly_hours:yellow:2760"]);
+  // Next week gets none of those 8 h: 39 h from Tuesday stays clean (split, it would read 43 h).
+  const next = ["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"].map((d) => shift("ana", d, "09:00", "18:45"));
+  assert.deepEqual(evaluateWeek({ weekStart: "2026-12-28", policy: policy(), shifts: [...shifts, ...next] }), []);
 });
 
 test("a clopening across the week boundary is reported once, in the week of the opening shift", () => {

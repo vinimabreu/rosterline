@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createPool } from "../db/pool.ts";
-import { directoryStore, SpendLimit } from "./model-fetch.ts";
 import { KEY_ENV, MODEL_CATALOG, type ModelId, type ProviderName } from "./models.ts";
-import { demoWeeks, entryKey, estimateRound, EVAL_WEEK, frozenInputs, QuestionsFile, recordRound, ROUND_LIMITS, runRound, summarize, writeResults, type FrozenWeeks, type RoundEntry, type RoundManifest } from "./eval.ts";
+import { demoWeeks, estimateRound, EVAL_WEEK, QuestionsFile, recordRound, ROUND_LIMITS, summarize, type FrozenWeeks } from "./eval.ts";
+import { currentFrozen, EVAL_ROOT, replayRound } from "./rescore.ts";
 
 // Usage:
 //   npm run assistant:eval -- freeze                      DATABASE_URL + ROSTERLINE_DEMO_PASSWORD, demo seeded for 2026-12-21
@@ -11,11 +11,12 @@ import { demoWeeks, entryKey, estimateRound, EVAL_WEEK, frozenInputs, QuestionsF
 //   npm run assistant:eval -- record --round N --confirm  paid: provider keys from the environment, never printed;
 //                                                         run again after a stop to resume the same round
 //   npm run assistant:eval -- replay --round N            no network; rebuilds results.json and results.md
+//   npm run assistant:eval -- replay --round N --reason "..."  after a frozen input changed: scores the recorded
+//                                                         responses again into rescored.json and rescored.md
 
-const ROOT = path.resolve(import.meta.dirname, "../../../eval/assistant");
+const ROOT = EVAL_ROOT;
 const QUESTIONS = path.join(ROOT, "questions.json");
 const WEEKS = path.join(ROOT, `week-${EVAL_WEEK}.json`);
-const SOURCES = Object.fromEntries(["answer", "checker", "facts", "tools", "models", "eval"].map((n) => [n, path.resolve(import.meta.dirname, `${n}.ts`)]));
 const roundDir = (n: number) => path.join(ROOT, `round-${n}`);
 
 const args = process.argv.slice(2);
@@ -67,7 +68,7 @@ async function main() {
   const round = Number(value("round"));
   if (!Number.isInteger(round) || round < 1) throw new Error("pass --round N");
   const dir = roundDir(round);
-  const frozen = frozenInputs({ questions: QUESTIONS, weeks: WEEKS }, SOURCES);
+  const frozen = currentFrozen();
 
   if (command === "record") {
     if (!flag("confirm")) throw new Error("recording spends money: pass --confirm");
@@ -86,18 +87,13 @@ async function main() {
   }
 
   if (command === "replay") {
-    const recorded = JSON.parse(readFileSync(path.join(dir, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
-    const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
-    const manifest = JSON.parse(readFileSync(path.join(dir, "manifest.json"), "utf8")) as RoundManifest;
-    const changed = Object.keys(manifest.frozen).filter((k) => manifest.frozen[k] !== frozen[k]);
-    if (changed.length > 0) console.log(`note: changed since round ${round} was recorded: ${changed.join(", ")}`);
-    const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), recordedErrors: errors });
-    writeResults(dir, { round, models: recorded.models, runs: manifest.runs ?? 1, frozen: manifest.frozen, changedBetweenRuns: manifest.changedBetweenRuns ?? [] }, entries, questions);
-    for (const s of summarize(entries, recorded.models)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
+    const result = await replayRound({ dir, round, questions, weeks, frozen, reason: value("reason") });
+    if (result.kind === "rescored") console.log(`re-scored round ${round} into rescored.json and rescored.md (changed: ${result.rescore.changed.map((c) => c.input).join(", ")}); results.json and results.md stay as recorded`);
+    for (const s of summarize(result.entries, result.kind === "rescored" ? result.rescore.models : [...new Set(result.entries.map((e) => e.model))])) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
     return;
   }
 
-  throw new Error("commands: freeze, estimate, record --round N --confirm, replay --round N");
+  throw new Error('commands: freeze, estimate, record --round N --confirm, replay --round N [--reason "..."]');
 }
 
 main().catch((error: unknown) => {

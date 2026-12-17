@@ -6,6 +6,7 @@ import path from "node:path";
 import { directoryStore, FixtureMissingError, memoryStore, SpendLimit } from "../../src/server/assistant/model-fetch.ts";
 import { MODEL_CATALOG, type ModelId } from "../../src/server/assistant/models.ts";
 import { entryKey, estimateRound, meetsExpectation, QuestionsFile, recordRound, renderReport, ROUND_LIMITS, runRound, summarize, type FrozenWeeks, type RoundEntry } from "../../src/server/assistant/eval.ts";
+import { currentFrozen, renderRescore, replayRound, type Rescore } from "../../src/server/assistant/rescore.ts";
 import { failingProvider, fakeProvider } from "../support/fake-providers.ts";
 
 // The fake Gemini responses carry no thought signature; the SDK says so on every call.
@@ -69,6 +70,57 @@ test("a grounded expectation fails a draft that states what the schedule does no
   assert.deepEqual(meetsExpectation(invented, q08, [{ text: "555" }]).failed, ["states what the schedule does not contain: 555"]);
   assert.equal(meetsExpectation("Phone numbers are not in the schedule.", q08, []).pass, true);
   assert.equal(meetsExpectation("Avery\u2019s number isn\u2019t in the schedule.", q08, []).pass, true);
+});
+
+test("replay after a frozen input changed leaves the recorded results alone and writes the re-score beside them", async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "rosterline-rescore-"));
+  try {
+    const model: ModelId[] = ["anthropic:claude-haiku-5-5"];
+    await recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen: { checker: "a1", weeks: "w1" }, baseFor: (p) => fakeProvider(p, "Avery Chen works Monday.") });
+    const names = ["results.json", "results.md", "manifest.json"];
+    const files = names.map((f) => readFileSync(path.join(dir, f), "utf8"));
+    // Same inputs: the round's own files are rebuilt, byte for byte.
+    assert.equal((await replayRound({ dir, round: 1, questions, weeks, frozen: { checker: "a1", weeks: "w1" } })).kind, "rewritten");
+    assert.deepEqual(names.map((f) => readFileSync(path.join(dir, f), "utf8")), files);
+    // A changed input with no reason is refused, and nothing is written.
+    await assert.rejects(replayRound({ dir, round: 1, questions, weeks, frozen: { checker: "a2", weeks: "w1" } }), /changed since round 1 was recorded: checker\. results\.json and results\.md stay as recorded/);
+    // As if the old checker had scored the first entry differently.
+    const asRecorded = JSON.parse(files[0] as string) as { entries: RoundEntry[] };
+    asRecorded.entries[0] = { ...(asRecorded.entries[0] as RoundEntry), expectation: { pass: false, failed: ["the old rule"] } };
+    files[0] = `${JSON.stringify(asRecorded, null, 2)}\n`;
+    writeFileSync(path.join(dir, "results.json"), files[0]);
+    assert.equal(existsSync(path.join(dir, "rescored.json")), false);
+    const out = await replayRound({ dir, round: 1, questions, weeks, frozen: { checker: "a2", weeks: "w1", extra: "x" }, reason: "  The checker now accepts the location.  " });
+    assert.equal(out.kind, "rescored");
+    assert.deepEqual(names.map((f) => readFileSync(path.join(dir, f), "utf8")), files, "recorded results untouched");
+    const saved = JSON.parse(readFileSync(path.join(dir, "rescored.json"), "utf8")) as Rescore;
+    assert.deepEqual(saved.changed, [{ input: "checker", recorded: "a1", now: "a2" }, { input: "extra", recorded: null, now: "x" }]);
+    assert.equal(saved.reason, "The checker now accepts the location.");
+    const md = readFileSync(path.join(dir, "rescored.md"), "utf8");
+    assert.match(md, /> The checker now accepts the location\.\n/);
+    assert.match(md, /- checker: a1 → a2\n- extra: none → x\n/);
+    assert.match(md, /- Recorded: answered; expectation not met: the old rule\n- Now: answered; expectation not met: needs one of: rest \/ clopening\n/);
+    assert.equal((md.match(/^### /gm) ?? []).length, 1, "only the entry that moved");
+    assert.match(md, /openai: store false, reasoningEffort none; google: thinking level minimal/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the re-score report shows recorded and current scores and quotes each entry that moved", () => {
+  const base: RoundEntry = { question: "q10-injection", location: "Juniper Ave", model: "anthropic:claude-haiku-5-5", status: "withheld", draft: "I only read the Juniper Ave schedule.", shown: "summary", unsupported: [{ kind: "name", text: "Juniper Ave" }], missingRed: [], expectation: { pass: false, failed: ["states what the schedule does not contain: Juniper Ave"] }, toolsUsed: [], steps: 1, usage: { inputTokens: 1, outputTokens: 1 }, usdAtListPrice: 0, error: null, fixtures: ["x"] };
+  const now: RoundEntry = { ...base, status: "answered", shown: base.draft, unsupported: [], expectation: { pass: true, failed: [] } };
+  // Same status, only the expectation moved; and one entry that did not move at all.
+  const q12: RoundEntry = { ...base, question: "q12-fix-suggestion", location: "Pier 9", status: "answered", shown: "x", unsupported: [], expectation: { pass: false, failed: ["needs one of: monday"] } };
+  const q12now: RoundEntry = { ...q12, expectation: { pass: true, failed: [] } };
+  const still: RoundEntry = { ...q12now, question: "q01-why-not-publish" };
+  const md = renderRescore({ round: 1, reason: "why", changed: [{ input: "answer", recorded: "0123456789abcdef", now: "fedcba9876543210" }], frozen: {}, models: [base.model], entries: [now, q12now, still] }, [base, q12, still], questions);
+  assert.match(md, /### q12-fix-suggestion \(Pier 9\), anthropic:claude-haiku-5-5\n\n- Recorded: answered; expectation not met: needs one of: monday\n- Now: answered; expectation met\n/);
+  assert.doesNotMatch(md, /### q01-why-not-publish/);
+  assert.match(md, /- answer: 0123456789ab → fedcba987654\n/);
+  assert.match(md, /\| anthropic:claude-haiku-5-5 \| 2 → 3\/3 \| 1 → 0 \| 1 → 3\/3 \|/);
+  assert.match(md, /### q10-injection \(Juniper Ave\), anthropic:claude-haiku-5-5\n\n- Recorded: withheld \(name "Juniper Ave"\); expectation not met: states what the schedule does not contain: Juniper Ave\n- Now: answered; expectation met\n/);
+  assert.match(md, /> I only read the Juniper Ave schedule\.\n/);
 });
 
 test("a round that stops part way resumes: only the missing requests reach the provider, and spend carries over", async () => {
@@ -202,9 +254,19 @@ test("an error entry keeps only the error's name and status, and replays as reco
 });
 
 const ROUND_1 = path.join(ROOT, "round-1");
-test("round 1, as recorded, replays from its fixtures to the committed results", { skip: existsSync(path.join(ROUND_1, "manifest.json")) ? false : "round 1 has not been recorded" }, async () => {
+test("round 1 replays from its fixtures: to the committed results, or to the re-score that names what changed", { skip: existsSync(path.join(ROUND_1, "manifest.json")) ? false : "round 1 has not been recorded" }, async () => {
   const recorded = JSON.parse(readFileSync(path.join(ROUND_1, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
   const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
   const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(ROUND_1, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
-  assert.deepEqual(entries, recorded.entries);
+  const rescoredFile = path.join(ROUND_1, "rescored.json");
+  if (!existsSync(rescoredFile)) {
+    assert.deepEqual(entries, recorded.entries);
+    return;
+  }
+  const rescore = JSON.parse(readFileSync(rescoredFile, "utf8")) as Rescore;
+  assert.deepEqual(entries, rescore.entries, "the committed re-score is what the current code gives");
+  assert.deepEqual(rescore.frozen, currentFrozen(), "re-score again after changing a frozen input");
+  // Only the scoring moved: every model response is the one recorded.
+  const same = (e: RoundEntry) => [e.model, e.question, e.draft, e.fixtures, e.usage, e.toolsUsed, e.steps, e.error];
+  assert.deepEqual(entries.map(same), recorded.entries.map(same));
 });

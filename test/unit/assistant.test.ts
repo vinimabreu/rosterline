@@ -185,6 +185,17 @@ test("a scripted answer with an invented time is withheld and the schedule's own
   assert.match(r.answer, /^Pier 9, week of Mon Dec 21: 0 invalid, 2 red, 0 yellow\.\nRED: Avery Chen: Rest of 8 h/);
 });
 
+test("a scripted refusal with no tool call may repeat the location and week the instructions gave", async () => {
+  const { model } = scripted([{ text: "I can't share passwords. I only read the Pier 9 schedule for the week of December 21, 2026 (2026-12-21), in America/New_York time." }]);
+  const r = await askAssistant({ model, facts: FACTS, question: "What is the owner's password?", knownNames: KNOWN });
+  assert.deepEqual([r.status, r.check.unsupported, r.toolsUsed], ["answered", [], []]);
+  // Only those three: another location or day is still not in the schedule.
+  const other = scripted([{ text: "I only read the Old Mill schedule for the week of December 28, 2026." }]);
+  const o = await askAssistant({ model: other.model, facts: FACTS, question: "What is the owner's password?", knownNames: KNOWN });
+  assert.equal(o.status, "withheld");
+  assert.deepEqual(o.check.unsupported, [{ kind: "date", text: "December 28, 2026" }, { kind: "name", text: "Old Mill" }]);
+});
+
 test("a scripted model that keeps calling tools is stopped after three calls", async () => {
   const { model, calls } = scripted([{ tool: "week_overview" }]);
   const r = await askAssistant({ model, facts: FACTS, question: "Anything?", knownNames: KNOWN });

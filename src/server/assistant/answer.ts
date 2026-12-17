@@ -6,6 +6,13 @@ import { assistantTools } from "./tools.ts";
 /** At most three model calls per question: a tool call, maybe a second, then the answer. */
 export const ASSISTANT_LIMITS = { maxSteps: 3, maxOutputTokens: 600 } as const;
 
+/** Sent with every request; reasoning is set per provider, so the models do not share one level. */
+export const PROVIDER_OPTIONS = {
+  // gpt-5.4-mini takes function tools on Chat Completions only with reasoning off.
+  openai: { store: false, reasoningEffort: "none" },
+  google: { thinkingConfig: { thinkingLevel: "minimal" } },
+};
+
 /**
  * The standing instructions. No clock and no ids: the same week and question always
  * produce the same request, which is what lets a recorded answer be replayed.
@@ -62,16 +69,15 @@ export async function askAssistant({ model, facts, question, knownNames, abortSi
     maxOutputTokens: ASSISTANT_LIMITS.maxOutputTokens,
     // A retry is another paid request; the caller decides whether to ask again.
     maxRetries: 0,
-    providerOptions: {
-      // gpt-5.4-mini takes function tools on Chat Completions only with reasoning off.
-      openai: { store: false, reasoningEffort: "none" },
-      google: { thinkingConfig: { thinkingLevel: "minimal" } },
-    },
+    providerOptions: PROVIDER_OPTIONS,
     ...(abortSignal ? { abortSignal } : {}),
   });
   const toolResults = result.steps.flatMap((s) => s.toolResults);
   const draft = result.text.trim();
-  const check = checkAnswer(draft, toolResults.map((r) => r.output), knownNames);
+  // The instructions hand the model the location, the week start and the time zone, so
+  // an answer may repeat those three without having called a tool.
+  const given = { location: facts.location, weekStart: facts.weekStart, timeZone: facts.timeZone };
+  const check = checkAnswer(draft, [given, ...toolResults.map((r) => r.output)], knownNames);
   const usage = {
     inputTokens: result.steps.reduce((n, s) => n + (s.usage.inputTokens ?? 0), 0),
     outputTokens: result.steps.reduce((n, s) => n + (s.usage.outputTokens ?? 0), 0),

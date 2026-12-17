@@ -11,10 +11,10 @@ import { login } from "../../src/server/app/identity.ts";
 import { schedulePageState } from "../../src/server/app/pages.ts";
 import { closeAppPool } from "../../src/server/app/runtime.ts";
 import { askAssistant } from "../../src/server/assistant/answer.ts";
-import { demoWeeks, resultsJson, type EvalQuestion, type RoundEntry } from "../../src/server/assistant/eval.ts";
+import { demoWeeks, QuestionsFile, recordRound, resultsJson, type EvalQuestion, type FrozenWeeks, type RoundEntry } from "../../src/server/assistant/eval.ts";
 import { directoryStore, modelFetch } from "../../src/server/assistant/model-fetch.ts";
-import { modelRegistry, resolveModel } from "../../src/server/assistant/models.ts";
-import { QuestionLimiter } from "../../src/server/assistant/runtime.ts";
+import { MODEL_CATALOG, modelRegistry, resolveModel, type ModelId } from "../../src/server/assistant/models.ts";
+import { QuestionLimiter, recordedQuestions, type AssistantConfig } from "../../src/server/assistant/runtime.ts";
 import { SESSION_COOKIE } from "../../src/server/auth/http.ts";
 import { DEMO_ACCOUNTS, seedDemo, type DemoSummary } from "../../src/server/seed/demo.ts";
 import { POST as assistantRoute } from "../../src/app/api/assistant/route.ts";
@@ -210,6 +210,36 @@ describe("the schedule assistant", () => {
     } finally {
       delete process.env.ASSISTANT_MODEL;
       delete process.env.ASSISTANT_FIXTURES;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  test("a round recorded by the evaluation answers on the page: every question it offers replays through ask()", async () => {
+    await s.plan("active", "pro");
+    const root = path.resolve(import.meta.dirname, "../../eval/assistant");
+    const questions = QuestionsFile.parse(JSON.parse(readFileSync(path.join(root, "questions.json"), "utf8"))).questions;
+    const weeks = JSON.parse(readFileSync(path.join(root, `week-${WEEK}.json`), "utf8")) as FrozenWeeks;
+    const models = MODEL_CATALOG.map((m) => m.id) as ModelId[];
+    const dir = mkdtempSync(path.join(os.tmpdir(), "rosterline-evalround-"));
+    try {
+      // Recorded the way the CLI records, against fake endpoints, from the committed frozen week.
+      const { entries } = await recordRound({ dir, round: 1, questions, weeks, models, keys: {}, frozen: {}, baseFor: (p) => fakeProvider(p, GROUNDED) });
+      let asked = 0;
+      for (const model of models) {
+        const config: AssistantConfig = { modelId: model, mode: "replay", fixturesDir: path.join(dir, "fixtures") };
+        for (const location of ["Juniper Ave", "Old Mill", "Pier 9"]) {
+          const offered: string[] = recordedQuestions(config, location, WEEK) ?? [];
+          assert.equal(offered.length, questions.filter((q) => q.location === location).length, `${model} ${location}`);
+          for (const question of offered) {
+            const id = questions.find((q) => q.question === question && q.location === location)?.id;
+            const entry = entries.find((e) => e.model === model && e.question === id);
+            const answer = await ask(s.db.app, s.tokens.manager, input(question, location), { config, limiter: roomy() });
+            assert.deepEqual([answer.status, answer.answer], [entry?.status, entry?.shown], `${model} ${id}`);
+            asked += 1;
+          }
+        }
+      }
+      assert.equal(asked, 36);
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });

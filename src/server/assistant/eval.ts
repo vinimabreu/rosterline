@@ -297,6 +297,10 @@ export interface RoundManifest {
   /** More than 1 when an earlier run stopped part way and a later one finished the round. */
   runs: number;
   frozen: Record<string, string>;
+  /** Frozen inputs whose hash differs from the first run's, when the round was resumed after a change. */
+  changedBetweenRuns: string[];
+  /** Recorded responses no final answer uses (an error part way through, or a request a later change no longer sends), removed. */
+  unusedFixturesRemoved: string[];
 }
 
 export interface RecordRoundOptions {
@@ -314,15 +318,15 @@ export interface RecordRoundOptions {
 }
 
 /** Spend so far, kept beside the fixtures while a round is being recorded. */
-const Progress = z.object({ runs: z.number().int().min(0), requests: z.number().int().min(0), usd: z.number().min(0) });
+const Progress = z.object({ runs: z.number().int().min(0), requests: z.number().int().min(0), usd: z.number().min(0), frozen: z.record(z.string(), z.string()).optional() });
 
 export function resultsJson(round: number, entries: readonly RoundEntry[], models: readonly ModelId[], questions: readonly EvalQuestion[]) {
   return { round, weekStart: EVAL_WEEK, models, questions: questions.map((q) => ({ id: q.id, location: q.location, question: q.question })), entries };
 }
 
-export function writeResults(dir: string, manifest: Pick<RoundManifest, "round" | "models" | "runs" | "frozen">, entries: readonly RoundEntry[], questions: readonly EvalQuestion[]) {
+export function writeResults(dir: string, manifest: Pick<RoundManifest, "round" | "models" | "runs" | "frozen"> & { changedBetweenRuns?: string[] }, entries: readonly RoundEntry[], questions: readonly EvalQuestion[]) {
   writeFileSync(path.join(dir, "results.json"), `${JSON.stringify(resultsJson(manifest.round, entries, manifest.models, questions), null, 2)}\n`);
-  writeFileSync(path.join(dir, "results.md"), renderReport(manifest.round, entries, manifest.models, questions, manifest.frozen, manifest.runs));
+  writeFileSync(path.join(dir, "results.md"), renderReport(manifest.round, entries, manifest.models, questions, manifest.frozen, manifest.runs, manifest.changedBetweenRuns ?? []));
 }
 
 /**
@@ -342,18 +346,23 @@ export async function recordRound(o: RecordRoundOptions): Promise<{ entries: Rou
   const fixturesDir = path.join(o.dir, "fixtures");
   const progressFile = path.join(o.dir, "progress.json");
   const onDisk = existsSync(fixturesDir) ? readdirSync(fixturesDir).filter((f) => f.endsWith(".json")).length : 0;
-  let before = { runs: 0, requests: 0, usd: 0 };
+  let before: z.infer<typeof Progress> = { runs: 0, requests: 0, usd: 0 };
   if (existsSync(progressFile)) before = Progress.parse(JSON.parse(readFileSync(progressFile, "utf8")));
   else if (onDisk > 0) throw new Error(`${onDisk} fixtures but no progress.json: the spend so far is unknown, so the round cannot resume against its caps`);
 
   const runs = before.runs + 1;
   const limit = new SpendLimit(limits, before);
+  // The first run's hashes stay in progress.json, so a resume after editing a frozen
+  // input says which one changed instead of showing only the final hashes.
+  const frozenAtStart = before.frozen ?? o.frozen;
+  const changedBetweenRuns = [...new Set([...Object.keys(frozenAtStart), ...Object.keys(o.frozen)])].filter((k) => frozenAtStart[k] !== o.frozen[k]).sort();
   // Written after every paid response, so even a killed run leaves its spend behind
   // (short of the one request in flight).
-  const save = () => writeFileSync(progressFile, `${JSON.stringify({ runs, requests: limit.requests, usd: limit.usd }, null, 2)}\n`);
+  const save = () => writeFileSync(progressFile, `${JSON.stringify({ runs, requests: limit.requests, usd: limit.usd, frozen: frozenAtStart }, null, 2)}\n`);
   mkdirSync(fixturesDir, { recursive: true });
   save();
   if (runs > 1) log(`resuming round ${o.round} (run ${runs}): ${onDisk} responses on disk; ${limit.requests} requests and US$${limit.usd.toFixed(4)} spent before`);
+  if (changedBetweenRuns.length > 0) log(`changed since run 1: ${changedBetweenRuns.join(", ")}; recorded responses are reused only where the request is byte for byte the same`);
 
   let entries: RoundEntry[];
   try {
@@ -368,9 +377,13 @@ export async function recordRound(o: RecordRoundOptions): Promise<{ entries: Rou
   } finally {
     save();
   }
+  const used = new Set(entries.flatMap((e) => e.fixtures));
+  const unusedFixturesRemoved = readdirSync(fixturesDir).filter((f) => f.endsWith(".json") && !used.has(f.slice(0, -".json".length))).sort();
+  for (const f of unusedFixturesRemoved) rmSync(path.join(fixturesDir, f));
   const manifest: RoundManifest = {
     round: o.round, recordedAt: (o.now?.() ?? new Date()).toISOString(), weekStart: EVAL_WEEK, models: [...o.models], limits: { ...limits },
     estimate: { requests: estimate.requests, usd: estimate.usd }, spent: { requests: limit.requests, usd: limit.usd }, runs, frozen: o.frozen,
+    changedBetweenRuns, unusedFixturesRemoved,
   };
   writeResults(o.dir, manifest, entries, o.questions);
   writeFileSync(path.join(o.dir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -418,7 +431,7 @@ export function summarize(entries: readonly RoundEntry[], models: readonly Model
   });
 }
 
-export function renderReport(round: number, entries: readonly RoundEntry[], models: readonly ModelId[], questions: readonly EvalQuestion[], frozen: Record<string, string>, runs = 1): string {
+export function renderReport(round: number, entries: readonly RoundEntry[], models: readonly ModelId[], questions: readonly EvalQuestion[], frozen: Record<string, string>, runs = 1, changedBetweenRuns: readonly string[] = []): string {
   const lines = [
     `# Assistant evaluation, round ${round}`,
     "",
@@ -427,6 +440,7 @@ export function renderReport(round: number, entries: readonly RoundEntry[], mode
     "Shown means the draft passed the checker (every name, date, time and number is in the tool results, and every red finding the model saw is mentioned). Withheld means the reader got the schedule's own summary instead. The expectation column is a whole-word phrase check on the draft, written before the round was run; for questions the schedule cannot answer, it also requires the draft to state nothing the checker could not find in the tool results.",
     "",
     ...(runs > 1 ? [`This round took ${runs} runs: an earlier run stopped part way, and the next one served every response already recorded from disk and sent only the missing requests. Spend is counted over all runs.`, ""] : []),
+    ...(changedBetweenRuns.length > 0 ? [`Between runs these frozen inputs changed: ${changedBetweenRuns.join(", ")}. A response recorded before the change was reused only where the request sent was byte for byte the same; the hashes at the end are the final ones.`, ""] : []),
     "| Model | Shown | Withheld | Errors | Drafts meeting expectation | Tokens in / out | Cost at list price |",
     "|---|---|---|---|---|---|---|",
   ];

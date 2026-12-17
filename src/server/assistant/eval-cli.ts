@@ -80,6 +80,7 @@ async function main() {
     }
     const { entries, manifest } = await recordRound({ dir, round, questions, weeks, models: modelIds, keys, frozen, log: (line) => console.log(line) });
     console.log(`recorded round ${round}: ${manifest.spent.requests} requests, US$${manifest.spent.usd.toFixed(4)} by the providers' usage counts${manifest.runs > 1 ? `, over ${manifest.runs} runs` : ""}`);
+    if (manifest.unusedFixturesRemoved.length > 0) console.log(`removed ${manifest.unusedFixturesRemoved.length} recorded responses no final answer uses`);
     for (const s of summarize(entries, modelIds)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
     return;
   }
@@ -91,7 +92,7 @@ async function main() {
     const changed = Object.keys(manifest.frozen).filter((k) => manifest.frozen[k] !== frozen[k]);
     if (changed.length > 0) console.log(`note: changed since round ${round} was recorded: ${changed.join(", ")}`);
     const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), recordedErrors: errors });
-    writeResults(dir, { round, models: recorded.models, runs: manifest.runs ?? 1, frozen: manifest.frozen }, entries, questions);
+    writeResults(dir, { round, models: recorded.models, runs: manifest.runs ?? 1, frozen: manifest.frozen, changedBetweenRuns: manifest.changedBetweenRuns ?? [] }, entries, questions);
     for (const s of summarize(entries, recorded.models)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
     return;
   }

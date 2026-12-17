@@ -98,10 +98,19 @@ test("a round that stops part way resumes: only the missing requests reach the p
     assert.deepEqual([progress.runs, progress.requests], [1, 8]);
     assert.ok(progress.usd > 0);
 
-    // Run 2: the five on disk are served from there; only the other nineteen are sent.
+    // Run 2, after a frozen input changed and with a stray response on disk: the five
+    // recorded ones are served from there; only the other nineteen are sent.
+    const stray = "anthropic-0123456789abcdef0123456789abcdef.json";
+    writeFileSync(path.join(dir, "fixtures", stray), "{}\n");
     const second = { calls: 0 };
-    const resumed = await recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: (p) => fakeProvider(p, text, second) });
+    const resumed = await recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen: { ...frozen, weeks: "w2" }, now, baseFor: (p) => fakeProvider(p, text, second) });
     assert.equal(second.calls, 19);
+    assert.deepEqual(resumed.manifest.changedBetweenRuns, ["weeks"]);
+    assert.deepEqual(resumed.manifest.unusedFixturesRemoved, [stray]);
+    assert.equal(existsSync(path.join(dir, "fixtures", stray)), false);
+    assert.equal(readdirSync(path.join(dir, "fixtures")).length, 24);
+    assert.match(readFileSync(path.join(dir, "results.md"), "utf8"), /Between runs these frozen inputs changed: weeks\./);
+    assert.deepEqual(clean.manifest.changedBetweenRuns, []);
     assert.deepEqual(resumed.entries, clean.entries, "the resumed round has the same answers as one run straight through");
     assert.deepEqual([resumed.manifest.runs, resumed.manifest.spent.requests], [2, 27], "the failed requests of run 1 count against the cap");
     assert.ok(Math.abs(resumed.manifest.spent.usd - clean.manifest.spent.usd) < 1e-12, "errors are not billed, so the dollars match");

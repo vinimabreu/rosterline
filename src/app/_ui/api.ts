@@ -31,11 +31,14 @@ const PUBLISH_REASONS: Record<string, string> = {
 };
 
 /** One line a person can act on. */
+/** API messages are lower case so they read well inside logs; on screen they start a sentence. */
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
+
 export function describeFailure(failure: ApiFailure): string {
-  if (failure.error === "publish_blocked") return PUBLISH_REASONS[failure.message] ?? failure.message;
+  if (failure.error === "publish_blocked") return PUBLISH_REASONS[failure.message] ?? sentence(failure.message);
   if (failure.error === "plan_required") return `${failure.message}. See Billing.`;
   if (failure.error === "invalid_input" && Array.isArray(failure.details)) {
-    return (failure.details as Array<{ path: string; message: string }>).map((d) => (d.path ? `${d.path}: ${d.message}` : d.message)).join("; ");
+    return sentence((failure.details as Array<{ path: string; message: string }>).map((d) => (d.path ? `${d.path}: ${d.message}` : d.message)).join("; "));
   }
-  return failure.message;
+  return sentence(failure.message);
 }

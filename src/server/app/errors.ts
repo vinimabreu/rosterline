@@ -11,7 +11,9 @@ export type ErrorCode =
   | "plan_required"
   | "publish_blocked"
   | "invite_invalid"
-  | "not_configured";
+  | "not_configured"
+  | "rate_limited"
+  | "upstream_failed";
 
 const STATUS: Record<ErrorCode, number> = {
   unauthenticated: 401,
@@ -27,6 +29,8 @@ const STATUS: Record<ErrorCode, number> = {
   publish_blocked: 409,
   invite_invalid: 410,
   not_configured: 503,
+  rate_limited: 429,
+  upstream_failed: 502,
 };
 
 /** An error the client may see: a stable code, a short message and optional details. */

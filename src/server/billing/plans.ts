@@ -16,12 +16,12 @@ export const PLAN_CATALOG: readonly PlanPrice[] = [
   { plan: "pro", lookupKey: "pro_monthly", productName: "Rosterline Pro", unitAmount: 7900, currency: "usd", interval: "month" },
 ];
 
-export type Feature = "csv_export" | "pdf_export";
+export type Feature = "csv_export" | "pdf_export" | "assistant";
 
 /** What each plan adds on top of scheduling and publishing, which every plan has. */
 export const PLAN_FEATURES: Readonly<Record<Plan, readonly Feature[]>> = {
   starter: ["csv_export"],
-  pro: ["csv_export", "pdf_export"],
+  pro: ["csv_export", "pdf_export", "assistant"],
 };
 
 /** The cheapest plan in the catalog that includes the feature. */

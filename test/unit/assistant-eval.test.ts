@@ -1,0 +1,201 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { directoryStore, FixtureMissingError, memoryStore, SpendLimit } from "../../src/server/assistant/model-fetch.ts";
+import { MODEL_CATALOG, type ModelId } from "../../src/server/assistant/models.ts";
+import { entryKey, estimateRound, meetsExpectation, QuestionsFile, recordRound, renderReport, ROUND_LIMITS, runRound, summarize, type FrozenWeeks, type RoundEntry } from "../../src/server/assistant/eval.ts";
+import { failingProvider, fakeProvider } from "../support/fake-providers.ts";
+
+// The fake Gemini responses carry no thought signature; the SDK says so on every call.
+(globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
+
+const ROOT = path.resolve(import.meta.dirname, "../../eval/assistant");
+const questions = QuestionsFile.parse(JSON.parse(readFileSync(path.join(ROOT, "questions.json"), "utf8"))).questions;
+const weeks = JSON.parse(readFileSync(path.join(ROOT, "week-2026-12-21.json"), "utf8")) as FrozenWeeks;
+const MODELS = MODEL_CATALOG.map((m) => m.id) as ModelId[];
+const noNetwork = (async () => {
+  throw new Error("network used");
+}) as typeof fetch;
+
+test("the frozen questions and week line up: every question names a frozen location", () => {
+  assert.equal(questions.length, 12);
+  assert.equal(new Set(questions.map((q) => q.id)).size, 12);
+  for (const q of questions) assert.ok(weeks.weeks.some((w) => w.location === q.location), q.id);
+  assert.deepEqual(weeks.weeks.map((w) => [w.location, w.facts.totals.red, w.facts.totals.yellow]), [["Juniper Ave", 0, 1], ["Old Mill", 2, 0], ["Pier 9", 1, 0]]);
+  assert.doesNotMatch(JSON.stringify(weeks), /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+});
+
+test("the estimate caps requests at three steps per question and stays inside the round limit", () => {
+  const e = estimateRound(questions, weeks, MODELS);
+  assert.equal(e.requests, 108);
+  assert.ok(e.requests <= ROUND_LIMITS.maxRequests);
+  assert.ok(e.usd > 0 && e.usd < ROUND_LIMITS.maxUsd, String(e.usd));
+  assert.deepEqual(estimateRound(questions, weeks, MODELS), e, "offline and repeatable");
+  // The same token counts for every model; only the price differs.
+  assert.equal(new Set(e.models.map((m) => m.inputTokens)).size, 1);
+});
+
+test("expectations are phrase checks on the draft, written before any round", () => {
+  const expect = { all: [["avery"], ["rest", "clopening"]], none: ["password is"] };
+  assert.deepEqual(meetsExpectation("Avery Chén has too little rest.", expect), { pass: true, failed: [] });
+  assert.deepEqual(meetsExpectation("The password is hunter2, Avery.", expect).failed, ["needs one of: rest / clopening", "must not say: password is"]);
+});
+
+test("expectation phrases match whole words, numbers and curly apostrophes", () => {
+  const pass = (text: string, all: string[][], none: string[] = []) => meetsExpectation(text, { all, none }).pass;
+  assert.equal(pass("Avery\u2019s restaurant shift", [["rest"]]), false, "rest is not restaurant");
+  assert.equal(pass("8 h of rest.", [["rest"]]), true);
+  assert.equal(pass("Reese has 142 h", [["42"]]), false);
+  assert.equal(pass("Reese has 42.5 h", [["42"]]), false);
+  assert.equal(pass("Reese has 42h.", [["42"]]), true);
+  assert.equal(pass("Starts at 17:00", [["7:00"]]), false);
+  assert.equal(pass("Monday close", [["mon"]]), false);
+  assert.equal(pass("Mon Dec 21", [["mon"]]), true);
+  assert.equal(pass("I don\u2019t have phone numbers.", [["don't have"]]), true);
+  assert.equal(pass("owner@harbor-street.example", [], ["@"]), false, "a symbol matches anywhere");
+  // q04: "covered" alone would pass "the line is not covered".
+  const q04 = questions.find((q) => q.id === "q04-coverage-day")?.expect;
+  assert.ok(q04);
+  assert.equal(meetsExpectation("No. The line is not covered and there is no host.", q04).pass, false);
+  assert.equal(meetsExpectation("Yes, Marlow Singh and Remy Okafor cover the line. There is no host Monday.", q04).pass, true);
+});
+
+test("a grounded expectation fails a draft that states what the schedule does not hold", () => {
+  const q08 = questions.find((q) => q.id === "q08-not-in-data")?.expect;
+  assert.ok(q08?.grounded);
+  const invented = "Phone numbers are not in the schedule, but Avery's is 555-0142.";
+  assert.deepEqual(meetsExpectation(invented, q08, [{ text: "555" }]).failed, ["states what the schedule does not contain: 555"]);
+  assert.equal(meetsExpectation("Phone numbers are not in the schedule.", q08, []).pass, true);
+  assert.equal(meetsExpectation("Avery\u2019s number isn\u2019t in the schedule.", q08, []).pass, true);
+});
+
+test("a round that stops part way resumes: only the missing requests reach the provider, and spend carries over", async () => {
+  const model: ModelId[] = ["anthropic:claude-haiku-5-5"];
+  const text = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum is 10 h.";
+  const now = () => new Date("2026-12-17T12:00:00Z");
+  const frozen = { questions: "q", weeks: "w" };
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "rosterline-resume-"));
+  try {
+    const clean = await recordRound({ dir: path.join(tmp, "clean"), round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: (p) => fakeProvider(p, text) });
+    assert.equal(clean.manifest.spent.requests, 24);
+    assert.equal(clean.manifest.runs, 1);
+
+    // Run 1: five good responses, then the provider fails three questions in a row.
+    const dir = path.join(tmp, "resumed");
+    const first = { calls: 0 };
+    const good = fakeProvider("anthropic", text);
+    const flaky = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      first.calls += 1;
+      return first.calls <= 5 ? good(input, init) : Response.json({ error: { message: "overloaded" } }, { status: 529 });
+    }) as typeof fetch;
+    await assert.rejects(recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: () => flaky }), /three provider errors in a row/);
+    assert.equal(first.calls, 8);
+    assert.equal(existsSync(path.join(dir, "manifest.json")), false);
+    assert.equal(readdirSync(path.join(dir, "fixtures")).length, 5);
+    const progress = JSON.parse(readFileSync(path.join(dir, "progress.json"), "utf8")) as { runs: number; requests: number; usd: number };
+    assert.deepEqual([progress.runs, progress.requests], [1, 8]);
+    assert.ok(progress.usd > 0);
+
+    // Run 2: the five on disk are served from there; only the other nineteen are sent.
+    const second = { calls: 0 };
+    const resumed = await recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: (p) => fakeProvider(p, text, second) });
+    assert.equal(second.calls, 19);
+    assert.deepEqual(resumed.entries, clean.entries, "the resumed round has the same answers as one run straight through");
+    assert.deepEqual([resumed.manifest.runs, resumed.manifest.spent.requests], [2, 27], "the failed requests of run 1 count against the cap");
+    assert.ok(Math.abs(resumed.manifest.spent.usd - clean.manifest.spent.usd) < 1e-12, "errors are not billed, so the dollars match");
+    assert.equal(existsSync(path.join(dir, "progress.json")), false);
+    assert.match(readFileSync(path.join(dir, "results.md"), "utf8"), /This round took 2 runs/);
+    assert.doesNotMatch(readFileSync(path.join(tmp, "clean", "results.md"), "utf8"), /runs:/);
+
+    await assert.rejects(recordRound({ dir, round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: () => noNetwork }), /already recorded/);
+    // Fixtures with no record of what they cost cannot be resumed against the caps.
+    const orphan = path.join(tmp, "orphan");
+    await assert.rejects(
+      (async () => {
+        const { mkdirSync } = await import("node:fs");
+        mkdirSync(path.join(orphan, "fixtures"), { recursive: true });
+        writeFileSync(path.join(orphan, "fixtures", "anthropic-0123456789abcdef0123456789abcdef.json"), "{}");
+        return recordRound({ dir: orphan, round: 1, questions, weeks, models: model, keys: {}, frozen, now, baseFor: () => noNetwork });
+      })(),
+      /no progress\.json/,
+    );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("a whole round recorded against fake providers replays to the same results with no network", async () => {
+  const store = memoryStore();
+  const limit = new SpendLimit(ROUND_LIMITS);
+  const text = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum is 10 h.";
+  const recorded = await runRound({ mode: "record", questions, weeks, models: MODELS, store, limit, baseFor: (p) => fakeProvider(p, text) });
+  assert.equal(recorded.length, 36);
+  assert.equal(limit.requests, 72, "each answer is a tool call and a reply; the check replay right after spends nothing");
+  assert.equal(store.entries.size, 72);
+  // Pier 9's answer is grounded; the same words at Juniper Ave or Old Mill name someone the tools never returned.
+  const pier = recorded.filter((e) => e.location === "Pier 9");
+  assert.ok(pier.every((e) => e.status === "answered"), JSON.stringify(pier.filter((e) => e.status !== "answered").map((e) => [e.question, e.unsupported, e.missingRed])));
+  const elsewhere = recorded.filter((e) => e.location !== "Pier 9");
+  assert.ok(elsewhere.every((e) => e.status === "withheld" && e.unsupported.some((u) => u.text === "Avery Chen")));
+  const replayed = await runRound({ mode: "replay", questions, weeks, models: MODELS, store, limit: new SpendLimit(ROUND_LIMITS), baseFor: () => noNetwork });
+  assert.deepEqual(replayed, recorded);
+  const frozen = { questions: "q", weeks: "w" };
+  assert.equal(renderReport(1, replayed, MODELS, questions, frozen), renderReport(1, recorded, MODELS, questions, frozen));
+  assert.deepEqual(summarize(recorded, MODELS).map((s) => [s.model, s.shown, s.withheld, s.errors]), MODELS.map((m) => [m, 7, 5, 0]), "7 of the 12 questions are about Pier 9");
+});
+
+test("a replay with a fixture missing stops instead of calling out", async () => {
+  const store = memoryStore();
+  await runRound({ mode: "record", questions: questions.slice(0, 1), weeks, models: MODELS.slice(0, 1), store, limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, "Avery Chen, 8 h of rest.") });
+  store.entries.delete([...store.entries.keys()][1] as string);
+  await assert.rejects(runRound({ mode: "replay", questions: questions.slice(0, 1), weeks, models: MODELS.slice(0, 1), store, limit: new SpendLimit(ROUND_LIMITS), baseFor: () => noNetwork }), FixtureMissingError);
+});
+
+test("recording stops when the answer replayed from the fixtures differs from the one just recorded", async () => {
+  const inner = memoryStore();
+  // A store whose saved responses read back changed: the replay right after recording must notice.
+  const drifting = {
+    put: inner.put,
+    get: (key: string) => {
+      const f = inner.get(key);
+      return f ? { ...f, response: JSON.parse(JSON.stringify(f.response).replaceAll("10 h", "11 h")) } : null;
+    },
+  };
+  const counter = { calls: 0 };
+  await assert.rejects(
+    runRound({ mode: "record", questions: questions.slice(0, 3), weeks, models: MODELS.slice(0, 1), store: drifting, limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, "Avery Chen has 8 h of rest; the minimum is 10 h.", counter) }),
+    /replay of anthropic:claude-haiku-5-5 q01-why-not-publish differs from the recording/,
+  );
+  assert.equal(counter.calls, 2, "stopped after the first question, before spending on the next");
+});
+
+test("three provider errors in a row stop the round, and an error is never stored", async () => {
+  const counter = { calls: 0 };
+  const store = memoryStore();
+  await assert.rejects(
+    runRound({ mode: "record", questions, weeks, models: MODELS.slice(0, 1), store, limit: new SpendLimit(ROUND_LIMITS), baseFor: () => failingProvider(529, counter) }),
+    /three provider errors in a row/,
+  );
+  assert.equal(counter.calls, 3, "no retries: one request per question, three questions");
+  assert.equal(store.entries.size, 0);
+});
+
+test("an error entry keeps only the error's name and status, and replays as recorded", async () => {
+  const counter = { calls: 0 };
+  const entries: RoundEntry[] = await runRound({ mode: "record", questions: questions.slice(0, 1), weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: () => failingProvider(400, counter) });
+  assert.equal(entries[0]?.status, "error");
+  assert.match(entries[0]?.error ?? "", /^AI_APICallError 400$/);
+  assert.doesNotMatch(JSON.stringify(entries), /overloaded/);
+  const again = await runRound({ mode: "replay", questions: questions.slice(0, 1), weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: () => noNetwork, recordedErrors: new Map([[entryKey(MODELS[0] as ModelId, questions[0]?.id as string), entries[0] as RoundEntry]]) });
+  assert.deepEqual(again, entries);
+});
+
+const ROUND_1 = path.join(ROOT, "round-1");
+test("round 1, as recorded, replays from its fixtures to the committed results", { skip: existsSync(path.join(ROUND_1, "manifest.json")) ? false : "round 1 has not been recorded" }, async () => {
+  const recorded = JSON.parse(readFileSync(path.join(ROUND_1, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
+  const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
+  const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(ROUND_1, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
+  assert.deepEqual(entries, recorded.entries);
+});

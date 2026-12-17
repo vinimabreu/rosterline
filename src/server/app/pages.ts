@@ -3,7 +3,8 @@ import { addDays, isCalendarDate, localDateOf, localTimeOf, weekStartOf, type Lo
 import type { Station } from "../rules/types.ts";
 import { withSession, type RequestContext, type Role } from "./context.ts";
 import { listPeople } from "./directory.ts";
-import { canExport, canPublish, currentEntitlement } from "./entitlement.ts";
+import { canExport, canPublish, canUse, currentEntitlement } from "./entitlement.ts";
+import { assistantConfig, recordedQuestions } from "../assistant/runtime.ts";
 import { AppError } from "./errors.ts";
 import { myShifts, weekView } from "./schedule.ts";
 import { dayLabel, weekDays, weekSheet, type SheetFinding, type SheetRow } from "./week-sheet.ts";
@@ -74,7 +75,9 @@ export interface SchedulePage {
   red: number;
   yellow: number;
   publication: { publishedAt: string; override: boolean; changedSince: boolean } | null;
-  access: { mode: string; plan: string | null; banner: string | null; canWrite: boolean; canPublish: boolean; canExportCsv: boolean; canExportPdf: boolean };
+  access: { mode: string; plan: string | null; banner: string | null; canWrite: boolean; canPublish: boolean; canExportCsv: boolean; canExportPdf: boolean; canAsk: boolean; assistantConfigured: boolean };
+  /** replay: answers come from a recorded round; suggestions: the recorded questions here, or null for the defaults. */
+  assistant: { replay: boolean; suggestions: string[] | null };
 }
 
 /**
@@ -95,6 +98,7 @@ export async function schedulePageState(
     const location = locations.find((l) => params.location && UUID_RE.test(params.location) && l.id === params.location) ?? locations[0] ?? null;
     const days = weekDays(weekStart);
     const entitlement = await currentEntitlement(client);
+    const config = assistantConfig();
     const access = {
       mode: entitlement.mode,
       plan: entitlement.plan,
@@ -103,8 +107,11 @@ export async function schedulePageState(
       canPublish: canPublish(entitlement),
       canExportCsv: canExport(entitlement, "csv"),
       canExportPdf: canExport(entitlement, "pdf"),
+      canAsk: canUse(entitlement, "assistant"),
+      assistantConfigured: config !== null,
     };
-    const base = { kind: "ok" as const, role: ctx.role, timeZone, locations, weekStart, prevWeek: addDays(weekStart, -7), nextWeek: addDays(weekStart, 7), days, access };
+    const assistant = { replay: config?.mode === "replay", suggestions: location ? recordedQuestions(config, location.name, weekStart) : null };
+    const base = { kind: "ok" as const, role: ctx.role, timeZone, locations, weekStart, prevWeek: addDays(weekStart, -7), nextWeek: addDays(weekStart, 7), days, access, assistant };
     if (!location) return { ...base, location: null, rows: [], people: [], findings: [], red: 0, yellow: 0, publication: null };
 
     const view = await weekView(ctx, client, { locationId: location.id, weekStart });

@@ -19,7 +19,8 @@
     "db:migrate": "node src/server/db/migrate-cli.ts",
     "stripe:seed": "node --env-file=.env src/server/billing/seed-cli.ts",
     "stripe:portal": "node --env-file=.env src/server/billing/portal-cli.ts",
-    "db:seed": "node src/server/seed/demo-cli.ts"
+    "db:seed": "node src/server/seed/demo-cli.ts",
+    "assistant:eval": "node src/server/assistant/eval-cli.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.113",

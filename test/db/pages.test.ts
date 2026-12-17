@@ -65,7 +65,7 @@ describe("page state", () => {
     assert.equal(page.findings[0]?.message, "Avery Chen: Rest of 8 h before the shift starting 2026-12-22 07:00; the minimum is 10 h.");
     const mill = (await schedulePageState(db.app, tokens.manager, { location: id("Old Mill"), week: WEEK }, NOW)) as SchedulePage;
     assert.deepEqual(mill.findings.map((f) => f.message.split(":")[0]), ["dinner on 2026-12-21", "Lane Murphy"], "coverage is about the day, hours about a person");
-    assert.deepEqual(page.access, { mode: "none", plan: null, banner: null, canWrite: true, canPublish: false, canExportCsv: false, canExportPdf: false });
+    assert.deepEqual(page.access, { mode: "none", plan: null, banner: null, canWrite: true, canPublish: false, canExportCsv: false, canExportPdf: false, canAsk: false, assistantConfigured: false });
     assert.equal(page.publication, null);
   });
 

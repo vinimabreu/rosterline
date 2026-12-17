@@ -22,16 +22,25 @@ export async function requireWritable(client: pg.PoolClient): Promise<void> {
 export type ExportFormat = "csv" | "pdf";
 const EXPORT_FEATURE: Record<ExportFormat, Feature> = { csv: "csv_export", pdf: "pdf_export" };
 
-/** Exports come with a plan that is running (trial, active or retrying a payment) and includes the format. */
+const running = (e: Entitlement) => (e.mode === "full" || e.mode === "grace") && e.plan !== null;
+
+/** A plan feature works while the plan is running (trial, active or retrying a payment) and includes it. */
+export function canUse(e: Entitlement, feature: Feature): boolean {
+  return running(e) && e.plan !== null && PLAN_FEATURES[e.plan].includes(feature);
+}
+
+/** Refuses with 402; when the running plan lacks the feature, says which plan has it. */
+export function requireFeature(e: Entitlement, feature: Feature, what: string): void {
+  if (canUse(e, feature)) return;
+  if (running(e)) throw new AppError("plan_required", `${what} is not part of the ${e.plan} plan`, { entitlement: e, feature, needs: cheapestPlanWith(feature) });
+  throw new AppError("plan_required", `${what} needs an active plan or trial`, { entitlement: e, feature });
+}
+
+/** Exports come with a plan that is running and includes the format. */
 export function canExport(e: Entitlement, format: ExportFormat): boolean {
-  return (e.mode === "full" || e.mode === "grace") && e.plan !== null && PLAN_FEATURES[e.plan].includes(EXPORT_FEATURE[format]);
+  return canUse(e, EXPORT_FEATURE[format]);
 }
 
 export function requireExport(e: Entitlement, format: ExportFormat): void {
-  if (canExport(e, format)) return;
-  if ((e.mode === "full" || e.mode === "grace") && e.plan !== null) {
-    const needs = cheapestPlanWith(EXPORT_FEATURE[format]);
-    throw new AppError("plan_required", `${format.toUpperCase()} export is not part of the ${e.plan} plan`, { entitlement: e, format, needs });
-  }
-  throw new AppError("plan_required", "exports need an active plan or trial", { entitlement: e, format });
+  requireFeature(e, EXPORT_FEATURE[format], `${format.toUpperCase()} export`);
 }

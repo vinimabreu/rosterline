@@ -81,3 +81,15 @@ ul.findings li.invalid { background: var(--red-wash); color: var(--red); font-we
 table.list { border-collapse: collapse; width: 100%; }
 table.list th, table.list td { text-align: left; padding: 0.4rem; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
 code.link { display: block; word-break: break-all; padding: 0.5rem; background: var(--wash); border-radius: 6px; }
+.answer { white-space: pre-wrap; margin: 0; }
+div.stack { display: grid; gap: 0.7rem; }
+div.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+[data-testid="assistant"] input { flex: 1; min-width: 14rem; }
+
+.assistant-result { margin: 0.9rem 0; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 6px; }
+.assistant-result[data-status="withheld"] { border-left-color: var(--yellow); }
+.assistant-result .notice { margin: 0; }
+.assistant-result p.muted { margin: 0; font-size: 0.9rem; }
+[data-testid="assistant"] > p.error { margin: 0.9rem 0; }
+.small { font-size: 0.9rem; }
+[data-testid="assistant"] p.small { margin: 0.6rem 0 0; }

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation.js";
 import { dayLabel, schedulePageState } from "../../server/app/pages.ts";
 import { appPool } from "../../server/app/runtime.ts";
+import { AssistantPanel } from "../_ui/assistant-panel.tsx";
 import { PlanNotice } from "../_ui/plan-notice.tsx";
 import { ScheduleBoard } from "../_ui/schedule-board.tsx";
 import { currentToken, oneParam, type SearchParams } from "../_server/session.ts";
@@ -82,6 +83,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Sea
               </ul>
             )}
           </div>
+          <AssistantPanel locationId={location.id} weekStart={page.weekStart} canAsk={page.access.canAsk} configured={page.access.assistantConfigured} replay={page.assistant.replay} suggestions={page.assistant.suggestions} />
           <ScheduleBoard page={{ ...page, location }} />
         </>
       ) : (

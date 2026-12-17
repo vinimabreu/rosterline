@@ -1,0 +1,1761 @@
+{
+  "weekStart": "2026-12-21",
+  "weeks": [
+    {
+      "location": "Juniper Ave",
+      "facts": {
+        "location": "Juniper Ave",
+        "weekStart": "2026-12-21",
+        "timeZone": "America/New_York",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "day": "Mon Dec 21"
+          },
+          {
+            "date": "2026-12-22",
+            "day": "Tue Dec 22"
+          },
+          {
+            "date": "2026-12-23",
+            "day": "Wed Dec 23"
+          },
+          {
+            "date": "2026-12-24",
+            "day": "Thu Dec 24"
+          },
+          {
+            "date": "2026-12-25",
+            "day": "Fri Dec 25"
+          },
+          {
+            "date": "2026-12-26",
+            "day": "Sat Dec 26"
+          },
+          {
+            "date": "2026-12-27",
+            "day": "Sun Dec 27"
+          }
+        ],
+        "totals": {
+          "red": 0,
+          "yellow": 1,
+          "invalid": 0,
+          "shifts": 46,
+          "people": 9
+        },
+        "publication": {
+          "status": "not_published",
+          "publishedAt": null,
+          "withOverride": false
+        },
+        "toPublish": [
+          "acknowledge_yellow"
+        ],
+        "findings": [
+          {
+            "severity": "yellow",
+            "rule": "weekly_hours",
+            "person": "Reese Alvarez",
+            "date": "2026-12-21",
+            "day": "Mon Dec 21",
+            "measured": "42 h",
+            "limit": "40 h",
+            "message": "Reese Alvarez: Scheduled 42 h this week, above the 40 h yellow line."
+          }
+        ],
+        "people": [
+          {
+            "name": "Blake Morgan",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Cameron Wu",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Finley Hart",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          },
+          {
+            "name": "Harper Kim",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Hayden Ruiz",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          },
+          {
+            "name": "Jules Bennett",
+            "hours": "37.5 h",
+            "shifts": [
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              }
+            ]
+          },
+          {
+            "name": "Milo Ortiz",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Reese Alvarez",
+            "hours": "42 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Skyler Grant",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          }
+        ]
+      },
+      "knownNames": [
+        "Arden Silva",
+        "Avery Chen",
+        "Blake Morgan",
+        "Cameron Wu",
+        "Casey Patel",
+        "Dakota Reyes",
+        "Drew Okafor",
+        "Ellis Park",
+        "Emery Cole",
+        "Finley Hart",
+        "Harper Kim",
+        "Hayden Ruiz",
+        "Jules Bennett",
+        "Kai Thompson",
+        "Lane Murphy",
+        "Marlow Singh",
+        "Milo Ortiz",
+        "Noa Fischer",
+        "Parker Lin",
+        "Quinn Foster",
+        "Reese Alvarez",
+        "Remy Okafor",
+        "Rowan Shah",
+        "Sage Rivera",
+        "Sawyer Lopez",
+        "Skyler Grant",
+        "Tatum Reid",
+        "Taylor Nguyen"
+      ]
+    },
+    {
+      "location": "Old Mill",
+      "facts": {
+        "location": "Old Mill",
+        "weekStart": "2026-12-21",
+        "timeZone": "America/New_York",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "day": "Mon Dec 21"
+          },
+          {
+            "date": "2026-12-22",
+            "day": "Tue Dec 22"
+          },
+          {
+            "date": "2026-12-23",
+            "day": "Wed Dec 23"
+          },
+          {
+            "date": "2026-12-24",
+            "day": "Thu Dec 24"
+          },
+          {
+            "date": "2026-12-25",
+            "day": "Fri Dec 25"
+          },
+          {
+            "date": "2026-12-26",
+            "day": "Sat Dec 26"
+          },
+          {
+            "date": "2026-12-27",
+            "day": "Sun Dec 27"
+          }
+        ],
+        "totals": {
+          "red": 2,
+          "yellow": 0,
+          "invalid": 0,
+          "shifts": 47,
+          "people": 9
+        },
+        "publication": {
+          "status": "not_published",
+          "publishedAt": null,
+          "withOverride": false
+        },
+        "toPublish": [
+          "write_override_reason_for_red"
+        ],
+        "findings": [
+          {
+            "severity": "red",
+            "rule": "coverage",
+            "person": null,
+            "date": "2026-12-21",
+            "day": "Mon Dec 21",
+            "measured": "0 people",
+            "limit": "1 person",
+            "message": "dinner on 2026-12-21: host needs 1, short during 17:00-22:00 (0 on the floor)."
+          },
+          {
+            "severity": "red",
+            "rule": "weekly_hours",
+            "person": "Lane Murphy",
+            "date": "2026-12-21",
+            "day": "Mon Dec 21",
+            "measured": "52 h 30 min",
+            "limit": "50 h",
+            "message": "Lane Murphy: Scheduled 52 h 30 min this week, above the 50 h red line."
+          }
+        ],
+        "people": [
+          {
+            "name": "Arden Silva",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          },
+          {
+            "name": "Ellis Park",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Kai Thompson",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Lane Murphy",
+            "hours": "52.5 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              }
+            ]
+          },
+          {
+            "name": "Marlow Singh",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Noa Fischer",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Remy Okafor",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Sawyer Lopez",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Tatum Reid",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          }
+        ]
+      },
+      "knownNames": [
+        "Arden Silva",
+        "Avery Chen",
+        "Blake Morgan",
+        "Cameron Wu",
+        "Casey Patel",
+        "Dakota Reyes",
+        "Drew Okafor",
+        "Ellis Park",
+        "Emery Cole",
+        "Finley Hart",
+        "Harper Kim",
+        "Hayden Ruiz",
+        "Jules Bennett",
+        "Kai Thompson",
+        "Lane Murphy",
+        "Marlow Singh",
+        "Milo Ortiz",
+        "Noa Fischer",
+        "Parker Lin",
+        "Quinn Foster",
+        "Reese Alvarez",
+        "Remy Okafor",
+        "Rowan Shah",
+        "Sage Rivera",
+        "Sawyer Lopez",
+        "Skyler Grant",
+        "Tatum Reid",
+        "Taylor Nguyen"
+      ]
+    },
+    {
+      "location": "Pier 9",
+      "facts": {
+        "location": "Pier 9",
+        "weekStart": "2026-12-21",
+        "timeZone": "America/New_York",
+        "days": [
+          {
+            "date": "2026-12-21",
+            "day": "Mon Dec 21"
+          },
+          {
+            "date": "2026-12-22",
+            "day": "Tue Dec 22"
+          },
+          {
+            "date": "2026-12-23",
+            "day": "Wed Dec 23"
+          },
+          {
+            "date": "2026-12-24",
+            "day": "Thu Dec 24"
+          },
+          {
+            "date": "2026-12-25",
+            "day": "Fri Dec 25"
+          },
+          {
+            "date": "2026-12-26",
+            "day": "Sat Dec 26"
+          },
+          {
+            "date": "2026-12-27",
+            "day": "Sun Dec 27"
+          }
+        ],
+        "totals": {
+          "red": 1,
+          "yellow": 0,
+          "invalid": 0,
+          "shifts": 50,
+          "people": 10
+        },
+        "publication": {
+          "status": "not_published",
+          "publishedAt": null,
+          "withOverride": false
+        },
+        "toPublish": [
+          "write_override_reason_for_red"
+        ],
+        "findings": [
+          {
+            "severity": "red",
+            "rule": "clopening",
+            "person": "Avery Chen",
+            "date": "2026-12-22",
+            "day": "Tue Dec 22",
+            "measured": "8 h",
+            "limit": "10 h",
+            "message": "Avery Chen: Rest of 8 h before the shift starting 2026-12-22 07:00; the minimum is 10 h."
+          }
+        ],
+        "people": [
+          {
+            "name": "Avery Chen",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "07:00",
+                "end": "15:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "07:00",
+                "end": "15:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "07:00",
+                "end": "15:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "07:00",
+                "end": "15:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Casey Patel",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Dakota Reyes",
+            "hours": "37.5 h",
+            "shifts": [
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:30",
+                "endsNextDay": false,
+                "station": "dish",
+                "hours": "7.5 h"
+              }
+            ]
+          },
+          {
+            "name": "Drew Okafor",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          },
+          {
+            "name": "Emery Cole",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Parker Lin",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          },
+          {
+            "name": "Quinn Foster",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Rowan Shah",
+            "hours": "35 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "server",
+                "hours": "7 h"
+              }
+            ]
+          },
+          {
+            "name": "Sage Rivera",
+            "hours": "30 h",
+            "shifts": [
+              {
+                "date": "2026-12-23",
+                "day": "Wed Dec 23",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-24",
+                "day": "Thu Dec 24",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "16:30",
+                "end": "22:30",
+                "endsNextDay": false,
+                "station": "host",
+                "hours": "6 h"
+              }
+            ]
+          },
+          {
+            "name": "Taylor Nguyen",
+            "hours": "40 h",
+            "shifts": [
+              {
+                "date": "2026-12-21",
+                "day": "Mon Dec 21",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-22",
+                "day": "Tue Dec 22",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-25",
+                "day": "Fri Dec 25",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-26",
+                "day": "Sat Dec 26",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              },
+              {
+                "date": "2026-12-27",
+                "day": "Sun Dec 27",
+                "start": "15:00",
+                "end": "23:00",
+                "endsNextDay": false,
+                "station": "line",
+                "hours": "8 h"
+              }
+            ]
+          }
+        ]
+      },
+      "knownNames": [
+        "Arden Silva",
+        "Avery Chen",
+        "Blake Morgan",
+        "Cameron Wu",
+        "Casey Patel",
+        "Dakota Reyes",
+        "Drew Okafor",
+        "Ellis Park",
+        "Emery Cole",
+        "Finley Hart",
+        "Harper Kim",
+        "Hayden Ruiz",
+        "Jules Bennett",
+        "Kai Thompson",
+        "Lane Murphy",
+        "Marlow Singh",
+        "Milo Ortiz",
+        "Noa Fischer",
+        "Parker Lin",
+        "Quinn Foster",
+        "Reese Alvarez",
+        "Remy Okafor",
+        "Rowan Shah",
+        "Sage Rivera",
+        "Sawyer Lopez",
+        "Skyler Grant",
+        "Tatum Reid",
+        "Taylor Nguyen"
+      ]
+    }
+  ]
+}

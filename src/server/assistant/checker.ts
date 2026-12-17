@@ -5,11 +5,15 @@
  *   results, or in the location, week start and time zone the instructions state (the
  *   caller passes those in with the tool results). "7 am" and "07:00" are the same time;
  *   "Dec 21" is a date of the week.
- * - Every red or invalid finding the model was shown must reach the reader: cited by the
- *   person's name or, for a finding about a day, by that day.
+ * - Every red or invalid finding the model was shown must be cited: by the person's full
+ *   or first name or, for a finding about a day, by that day. That is a name check only;
+ *   a draft that names the person while calling the week fine still passes it.
  *
- * Limits, on purpose: numbers written as words ("three") and a lone first name nobody
- * has are not caught. Anything that fails is withheld, never shown with a warning.
+ * Limits, on purpose: numbers written as words ("three"), weekday names, a lone first
+ * name nobody has, and times in other forms ("21h00", "9 in the morning"), whose digits
+ * are checked only as numbers, are not caught. The checker does not judge whether a
+ * sentence reads the schedule correctly. Anything that fails is withheld, never shown
+ * with a warning.
  */
 
 export interface Unsupported {
@@ -155,7 +159,7 @@ export function checkAnswer(answer: string, toolOutputs: readonly unknown[], kno
   }
   // A run of capitalized words is read word by word: a word is accounted for when it is
   // a common word or appears in the tool results ("Avery", "Pier"). Two or more
-  // unaccounted words in a row read as a name nobody returned ("Jordan Smith").
+  // unaccounted words in a row read as a name nobody returned ("Robin Vale").
   const corpusWords = new Set(facts.folded.split(/[^a-z0-9]+/).filter(Boolean));
   const accounted = (w: string) => {
     const f = fold(w).replace(/['’]s$/, "");
@@ -166,7 +170,7 @@ export function checkAnswer(answer: string, toolOutputs: readonly unknown[], kno
     const sentenceStart = m.index === 0 || /[.!?:]\s*$|\n\s*$/.test(answer.slice(0, m.index));
     let run: string[] = [];
     const close = (atStart: boolean) => {
-      // "Ask Jordan Smith" at the start of a sentence: the first word is the verb.
+      // "Ask Robin Vale" at the start of a sentence: the first word is the verb.
       const name = atStart && run.length >= 3 ? run.slice(1) : run;
       if (name.length >= 2) flag("name", name.join(" ").replace(/['’]s$/, ""));
       run = [];

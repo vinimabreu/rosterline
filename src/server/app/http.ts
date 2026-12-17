@@ -26,11 +26,18 @@ export async function readJson<S extends z.ZodType>(request: Request, schema: S)
   const type = request.headers.get("content-type") ?? "";
   if (!type.includes("application/json")) throw new AppError("invalid_input", "send JSON");
   let body: unknown;
+  let nul = false;
   try {
-    body = await request.json();
+    // Postgres text cannot hold a NUL character; refused here, it is a 400 on every route
+    // instead of a database error.
+    body = JSON.parse(await request.text(), (_key, value: unknown) => {
+      if (typeof value === "string" && value.includes("\u0000")) nul = true;
+      return value;
+    });
   } catch {
     throw new AppError("invalid_input", "the body is not valid JSON");
   }
+  if (nul) throw new AppError("invalid_input", "text cannot contain a NUL character");
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new AppError("invalid_input", "some fields are missing or wrong", parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })));

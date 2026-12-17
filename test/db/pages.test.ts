@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { billingPageState } from "../../src/server/app/billing-page.ts";
 import { withSession } from "../../src/server/app/context.ts";
 import { login } from "../../src/server/app/identity.ts";
-import { homeTarget, myShiftsPageState, schedulePageState, sessionSummary, teamPageState, type SchedulePage } from "../../src/server/app/pages.ts";
+import { homeTarget, myShiftsPageState, navState, schedulePageState, sessionSummary, teamPageState, type SchedulePage } from "../../src/server/app/pages.ts";
 import { publishWeek, updateShift } from "../../src/server/app/schedule.ts";
 import { DEMO_ACCOUNTS, seedDemo, type DemoSummary } from "../../src/server/seed/demo.ts";
 import { createTestDb, type TestDb } from "../support/db.ts";
@@ -47,6 +47,10 @@ describe("page state", () => {
     assert.equal(await homeTarget(db.app, tokens.manager), "/schedule");
     assert.equal(await homeTarget(db.app, tokens.staff), "/my-shifts");
     assert.deepEqual(await sessionSummary(db.app, tokens.staff), { name: "Avery Chen", orgName: "Harbor Street Kitchens", role: "staff" });
+    assert.deepEqual(await navState(db.app, tokens.staff), { name: "Avery Chen", orgName: "Harbor Street Kitchens", role: "staff", linked: true, plan: null, locations: [] });
+    const nav = await navState(db.app, tokens.manager);
+    assert.deepEqual([nav?.role, nav?.plan, nav?.linked, nav?.locations.map((l) => l.name)], ["manager", null, false, ["Juniper Ave", "Old Mill", "Pier 9"]]);
+    assert.equal(await navState(db.app, "not-a-session"), null);
   });
 
   test("the week grid shows the restaurant's local times and marks the shifts of a red finding", async () => {
@@ -65,6 +69,26 @@ describe("page state", () => {
     assert.equal(page.findings[0]?.message, "Avery Chen: Rest of 8 h before the shift starting 2026-12-22 07:00; the minimum is 10 h.");
     const mill = (await schedulePageState(db.app, tokens.manager, { location: id("Old Mill"), week: WEEK }, NOW)) as SchedulePage;
     assert.deepEqual(mill.findings.map((f) => f.message.split(":")[0]), ["dinner on 2026-12-21", "Lane Murphy"], "coverage is about the day, hours about a person");
+    // The screen's wording comes from the finding's numbers, in New York time.
+    assert.deepEqual(
+      page.findings.map((f) => [f.title, f.person, f.day, f.detail]),
+      [["Short rest", "Avery Chen", "Tue Dec 22", "8 h of rest before the 07:00 shift on Tue Dec 22. The minimum is 10 h."]],
+    );
+    assert.deepEqual(
+      mill.findings.map((f) => [f.title, f.person, f.day, f.detail, f.gaps]),
+      [
+        ["Coverage gap", null, "Mon Dec 21", "Host needs 1 at dinner on Mon Dec 21; 0 on the floor from 17:00 to 22:00.", [{ start: "17:00", end: "22:00", onFloor: 0 }]],
+        ["Weekly hours", "Lane Murphy", "This week", "52 h 30 min scheduled this week, above the 50 h red line.", []],
+      ],
+    );
+    assert.deepEqual(mill.findings.map((f) => [f.station, f.needed]), [["host", 1], [null, null]]);
+    assert.deepEqual(page.limits, { minRestMinutes: 600, weeklyYellowMinutes: 2400, weeklyRedMinutes: 3000 });
+    assert.deepEqual(page.dayparts, { lunch: { start: "11:00", end: "15:00" }, dinner: { start: "17:00", end: "22:00" } });
+    assert.deepEqual(
+      page.coverage.map((c) => [c.daypart, c.station, c.minStaff, c.weekdays]).sort(),
+      [["dinner", "host", 1, null], ["dinner", "line", 2, null], ["dinner", "server", 2, null]],
+      "only this location's minimums, and the demo sets dinner ones only",
+    );
     assert.deepEqual(page.access, { mode: "none", plan: null, banner: null, canWrite: true, canPublish: false, canExportCsv: false, canExportPdf: false, canAsk: false, assistantConfigured: false });
     assert.equal(page.publication, null);
   });

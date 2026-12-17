@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { api, describeFailure } from "./api.ts";
+import { LogoutIcon } from "./icons.tsx";
 
 const field = (form: HTMLFormElement, name: string) => String(new FormData(form).get(name) ?? "");
 
@@ -128,12 +129,14 @@ export function SignupForm() {
   );
 }
 
-export function LogoutButton() {
+export function LogoutButton({ compact = false }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
       type="button"
-      className="secondary"
+      className={compact ? "ghost icon-only" : "secondary"}
+      aria-label={compact ? "Sign out" : undefined}
+      title={compact ? "Sign out" : undefined}
       disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -141,7 +144,7 @@ export function LogoutButton() {
         go("/login");
       }}
     >
-      Sign out
+      {compact ? <LogoutIcon /> : "Sign out"}
     </button>
   );
 }

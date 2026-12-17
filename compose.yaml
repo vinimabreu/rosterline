@@ -1,0 +1,63 @@
+# Local demo: Postgres, the demo organization for the recorded week, and the app with the
+# assistant answering only from the recorded evaluation round. No Stripe account, no
+# model key, and no request to a model provider. Ports are bound to 127.0.0.1.
+#
+#   docker compose up --build
+#   open http://localhost:3000 and sign in as manager@harbor-street.example
+#   with the password below (ROSTERLINE_DEMO_PASSWORD, default harbor-street-demo)
+#
+# The passwords are for this local demo only; override them from the environment.
+name: rosterline-demo
+
+x-urls:
+  owner: &owner_url postgres://rosterline_owner:${ROSTERLINE_OWNER_PASSWORD:-demo-owner-local}@db:5432/rosterline
+  app: &app_url postgres://rosterline_app:${ROSTERLINE_APP_PASSWORD:-demo-app-local}@db:5432/rosterline
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+    environment:
+      POSTGRES_PASSWORD: ${ROSTERLINE_DB_SUPERUSER_PASSWORD:-demo-superuser-local}
+      ROSTERLINE_OWNER_PASSWORD: ${ROSTERLINE_OWNER_PASSWORD:-demo-owner-local}
+      ROSTERLINE_APP_PASSWORD: ${ROSTERLINE_APP_PASSWORD:-demo-app-local}
+    volumes:
+      - ./db/bootstrap.sql:/rosterline/bootstrap.sql:ro
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, so it passes only once the init scripts are done and the real server is up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d rosterline"]
+      interval: 2s
+      retries: 30
+
+  setup:
+    build: .
+    image: rosterline-demo-app
+    command: ["node", "src/server/seed/compose-setup-cli.ts"]
+    environment:
+      DATABASE_OWNER_URL: *owner_url
+      DATABASE_URL: *app_url
+      DATABASE_ADMIN_URL: postgres://postgres:${ROSTERLINE_DB_SUPERUSER_PASSWORD:-demo-superuser-local}@db:5432/rosterline
+      ROSTERLINE_DEMO_PASSWORD: ${ROSTERLINE_DEMO_PASSWORD:-harbor-street-demo}
+      ROSTERLINE_DEMO_WEEK: "2026-12-21"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: rosterline-demo-app
+    environment:
+      DATABASE_URL: *app_url
+      APP_ORIGIN: http://localhost:3000
+      ROSTERLINE_DEMO_WEEK: "2026-12-21"
+      # Answers come from the recorded round; a question that was not recorded says so.
+      ASSISTANT_MODEL: anthropic:claude-haiku-5-5
+      ASSISTANT_FIXTURES: /app/eval/assistant/round-1/fixtures
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

@@ -3,11 +3,9 @@
 import { useState } from "react";
 import { api, describeFailure } from "./api.ts";
 
-/** Sends the owner to Stripe. Coming back changes nothing until the signed webhook arrives. */
-export function BillingActions({ canCheckout, canOpenPortal }: { canCheckout: boolean; canOpenPortal: boolean }) {
+function useOpen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
   async function open(path: string, body?: unknown) {
     setBusy(true);
     setError(null);
@@ -18,25 +16,38 @@ export function BillingActions({ canCheckout, canOpenPortal }: { canCheckout: bo
     }
     window.location.assign(r.data.url);
   }
+  return { error, busy, open };
+}
 
+/** Sends the owner to Stripe Checkout. Coming back changes nothing until the signed webhook arrives. */
+export function CheckoutButton({ plan, label, primary }: { plan: "starter" | "pro"; label: string; primary: boolean }) {
+  const { error, busy, open } = useOpen();
+  return (
+    <>
+      <button type="button" className={primary ? "wide" : "secondary wide"} disabled={busy} onClick={() => void open("/api/billing/checkout", { plan })} data-testid={`checkout-${plan}`}>
+        {label}
+      </button>
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function PortalButton() {
+  const { error, busy, open } = useOpen();
   return (
     <div className="stack" data-testid="billing-actions">
-      {canCheckout ? (
-        <div className="row">
-          <button type="button" disabled={busy} onClick={() => void open("/api/billing/checkout", { plan: "starter" })}>
-            Start Starter, 14-day trial
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void open("/api/billing/checkout", { plan: "pro" })}>
-            Start Pro, 14-day trial
-          </button>
-        </div>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void open("/api/billing/portal")}>
+        Manage billing
+      </button>
+      {error ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
       ) : null}
-      {canOpenPortal ? (
-        <button type="button" className="secondary" disabled={busy} onClick={() => void open("/api/billing/portal")}>
-          Manage billing
-        </button>
-      ) : null}
-      {error ? <p className="error" role="alert">{error}</p> : null}
     </div>
   );
 }

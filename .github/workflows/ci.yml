@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# No job has a Stripe key or a model key: billing runs against fakes in the tests, and the
+# assistant answers from the recorded round.
+jobs:
+  check:
+    name: Typecheck, unit tests, build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  database:
+    name: Database tests (Postgres 17, row-level security)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+        env:
+          POSTGRES_PASSWORD: ci-only-superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      ROSTERLINE_TEST_ADMIN_URL: postgres://postgres:ci-only-superuser@localhost:5432/postgres
+      ROSTERLINE_SCRYPT_LOG_N: "10"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - run: npm ci --ignore-scripts
+      - run: npm run test:db
+
+  demo:
+    name: Compose demo, recorded answers, PDF check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - run: docker compose up --build --detach
+      - name: Ask every recorded question through the app, export the week
+        run: node test/smoke/demo.ts http://localhost:3000 pier-9.pdf
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends qpdf poppler-utils
+      - name: The exported PDF is well formed and has the week in it
+        run: |
+          qpdf --check pier-9.pdf
+          pdftotext pier-9.pdf pier-9.txt
+          grep -F "Pier 9 · Week of Mon Dec 21, 2026" pier-9.txt
+          grep -F "Avery Chen" pier-9.txt
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down --volumes

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluateWeek } from "../../src/server/rules/engine.ts";
-import { decidePublish } from "../../src/server/rules/publish.ts";
+import { decidePublish, visibleLength } from "../../src/server/rules/publish.ts";
 import type { Finding } from "../../src/server/rules/types.ts";
 import { LOC, at, policy, shift } from "../support/schedule.ts";
 
@@ -198,6 +198,12 @@ test("publish gate: staff cannot publish, red needs a manager's reason, yellow n
     reason: "override_reason_too_short",
   });
   assert.deepEqual(decidePublish(red, { role: "manager", overrideReason: "Ana asked to swap" }), { allowed: true, override: true });
+  // Characters, not UTF-16 units, and zero-width characters do not count.
+  assert.equal(visibleLength("\u{1F44D}".repeat(5)), 5);
+  assert.equal(visibleLength(` \u200Babc\u200B `), 3);
+  assert.deepEqual(decidePublish(red, { role: "manager", overrideReason: "\u{1F44D}".repeat(5) }), { allowed: false, reason: "override_reason_too_short" });
+  assert.deepEqual(decidePublish(red, { role: "manager", overrideReason: "\u200B".repeat(12) }), { allowed: false, reason: "override_required" });
+  assert.deepEqual(decidePublish(red, { role: "manager", overrideReason: "\u{1F44D}".repeat(10) }), { allowed: true, override: true });
 
   const yellow = evaluateWeek({
     weekStart: WEEK,

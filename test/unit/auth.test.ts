@@ -145,6 +145,8 @@ test("readJson refuses non-JSON bodies and names each bad field", async () => {
   await assert.rejects(send("{nope"), (e: AppError) => e.code === "invalid_input" && /valid JSON/.test(e.message));
   await assert.rejects(send('{"plan":"enterprise"}'), (e: AppError) => (e.details as Array<{ path: string }>)[0]?.path === "plan");
   assert.deepEqual(await send('{"plan":"pro"}'), { plan: "pro" });
+  // Postgres text cannot hold NUL; the body is refused before any query.
+  await assert.rejects(send('{"plan":"pro","note":"a\\u0000b"}'), (e: AppError) => e.code === "invalid_input" && /NUL/.test(e.message));
 });
 
 test("the database's own refusals on shifts become app errors", () => {

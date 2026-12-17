@@ -93,17 +93,32 @@ test("a person is found by full name, or by a first or last name only one person
 const overview = [weekOverview(FACTS)];
 const avery = [personShifts(FACTS, "Avery Chen")];
 
+test("a lookup that finds nothing does not repeat what the model asked for", () => {
+  // Tool results are the checker's evidence, so an echoed name, number or date would pass as found.
+  const asked = ["Robin Vale", "Avery Chen 555-0142", "2026-12-30"] as const;
+  const misses = [personShifts(FACTS, asked[0]), personShifts(FACTS, asked[1]), daySchedule(FACTS, asked[2])];
+  assert.deepEqual(misses.map((m) => m.found), [false, false, false]);
+  const text = JSON.stringify(misses);
+  for (const piece of [...asked, "Robin", "Vale", "555", "0142", "12-30"]) assert.ok(!text.includes(piece), piece);
+  const drafts = [
+    "Robin Vale can cover Avery Chen's Tuesday open from 07:00 to 15:00.",
+    "Avery Chen's phone number is 555-0142.",
+    "Avery Chen also has a shift on Dec 30.",
+  ];
+  for (const draft of drafts) assert.equal(checkAnswer(draft, [...avery, ...misses], KNOWN).grounded, false, draft);
+});
+
 test("an answer that only uses the tool results passes", () => {
   const ok = "Avery Chen works Mon Dec 21 15:00-23:00 and Tuesday 2026-12-22 at 7 am, 16 h in all. The red finding: only 8 h of rest; the minimum is 10 h.";
   assert.deepEqual(checkAnswer(ok, avery, KNOWN), { grounded: true, unsupported: [], missingRed: [], empty: false });
 });
 
 test("a time, date, number or name the tools never returned is caught", () => {
-  const c = checkAnswer("Avery Chen should start at 10:00 on Dec 30 instead, giving 12 h of rest. Ask Jordan Smith or Dana Lee to cover; 7:30 pm works too.", avery, KNOWN);
+  const c = checkAnswer("Avery Chen should start at 10:00 on Dec 30 instead, giving 12 h of rest. Ask Robin Vale or Dana Lee to cover; 7:30 pm works too.", avery, KNOWN);
   assert.equal(c.grounded, false);
   assert.deepEqual(
     c.unsupported.map((u) => `${u.kind}:${u.text}`),
-    ["date:Dec 30", "time:10:00", "time:7:30 pm", "number:12", "name:Dana Lee", "name:Jordan Smith"],
+    ["date:Dec 30", "time:10:00", "time:7:30 pm", "number:12", "name:Dana Lee", "name:Robin Vale"],
   );
 });
 

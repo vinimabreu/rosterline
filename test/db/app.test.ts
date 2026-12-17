@@ -6,7 +6,7 @@ import { withSession, type RequestContext, type Role } from "../../src/server/ap
 import { AppError } from "../../src/server/app/errors.ts";
 import { acceptInvite, createInvite, login, logout, signUp } from "../../src/server/app/identity.ts";
 import { createLocation, createPerson, listPeople, setCoverage } from "../../src/server/app/directory.ts";
-import { createShift, deleteShift, myShifts, publishWeek, updateShift, weekView } from "../../src/server/app/schedule.ts";
+import { createShift, deleteShift, myShifts, OVERRIDE_REASON_CHECK, publishWeek, updateShift, weekView } from "../../src/server/app/schedule.ts";
 import { openPortal, startCheckout, type BillingLinks } from "../../src/server/app/billing.ts";
 import { billingPageState } from "../../src/server/app/billing-page.ts";
 import { closeAppPool, setBillingLinksForTests } from "../../src/server/app/runtime.ts";
@@ -96,7 +96,7 @@ describe("migration 0002 on a database that already ran 0001", () => {
         [org, loc?.id, person?.id],
       );
       const first = await db.migrateAll();
-      assert.deepEqual(first.applied, ["0002_identity_and_publishing"]);
+      assert.deepEqual(first.applied, ["0002_identity_and_publishing", "0003_keep_publications"]);
       const again = await db.migrateAll();
       assert.deepEqual(again.applied, []);
       const rows = await db.superuser<{ n: number; stamped: number }>("select count(*)::int as n, count(updated_at)::int as stamped from shifts");
@@ -327,6 +327,13 @@ describe("schedule, publish and the staff view", () => {
     assert.ok(blocked instanceof AppError);
     assert.deepEqual([blocked.code, (blocked.details as { reason: string }).reason], ["publish_blocked", "override_required"]);
     assert.equal(((await publish({ overrideReason: "too short" }).catch((e: AppError) => e)) as AppError).message, "override_reason_too_short");
+    // Counted as characters a reader sees, the way the table's check counts them: five emoji
+    // are ten UTF-16 units but five characters, and zero-width spaces are not text.
+    for (const reason of ["\u{1F44D}".repeat(5), "fine\u{1F44D}\u{1F44D}\u{1F44D}", `a${"\u200B".repeat(9)}`, "\u200B".repeat(12)]) {
+      const refused = (await publish({ overrideReason: reason, acknowledgedYellow: true }).catch((e: AppError) => e)) as AppError;
+      assert.ok(refused instanceof AppError, JSON.stringify(reason));
+      assert.equal(refused.code, "publish_blocked", JSON.stringify(reason));
+    }
     assert.equal(((await publish({ overrideReason: "Avery asked to swap" }).catch((e: AppError) => e)) as AppError).message, "acknowledgement_required");
     assert.equal(await errCode(as(db, staffToken, (ctx, c) => publishWeek(ctx, c, { locationId: loc, weekStart: WEEK, overrideReason: "Avery asked to swap", acknowledgedYellow: true }))), "forbidden");
 
@@ -340,9 +347,22 @@ describe("schedule, publish and the staff view", () => {
     assert.deepEqual(logged?.findings.map((f) => f.ruleId).sort(), ["clopening", "weekly_hours"]);
   });
 
-  test("the publication log is insert-only for the application", async () => {
+  test("the reason check publishWeek recognises is the table's own check", async () => {
+    const checks = await db.superuser<{ conname: string; def: string }>(
+      "select conname, pg_get_constraintdef(oid) as def from pg_constraint where conrelid = 'week_publications'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%override_reason%'",
+    );
+    assert.deepEqual(checks.map((c) => c.conname), [OVERRIDE_REASON_CHECK]);
+  });
+
+  test("the publication log is insert-only for the application, and no cascade can empty it", async () => {
     await as(db, owner.token, async (_ctx, c) => {
-      for (const sql of ["update week_publications set override_reason = 'rewritten history'", "delete from week_publications"]) {
+      const statements = [
+        "update week_publications set override_reason = 'rewritten history'",
+        "delete from week_publications",
+        "delete from locations",
+        "delete from organizations",
+      ];
+      for (const sql of statements) {
         await c.query("savepoint p");
         assert.equal(await errCode(c.query(sql)), "42501", sql);
         await c.query("rollback to savepoint p");
@@ -421,7 +441,7 @@ describe("billing from the app side", () => {
     })), "plan_required");
     await setPlan(db, owner.orgId, "trialing");
     const live = await billingPageState(db.app, owner.token, "success");
-    assert.deepEqual([live.mode, live.waitingForStripe, live.headline], ["full", false, "Plan: starter (trial)"]);
+    assert.deepEqual([live.mode, live.waitingForStripe, live.headline], ["full", false, "Plan: Starter (trial)"]);
     assert.equal((await billingPageState(db.app, null, "success")).mode, "signed_out");
   });
 

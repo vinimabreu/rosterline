@@ -51,6 +51,28 @@ export async function sessionSummary(pool: pg.Pool, token: string | null): Promi
   return "kind" in r ? null : r;
 }
 
+export interface NavState extends SessionSummary {
+  /** The plan that is running, for the sidebar; null without one, and for staff. */
+  plan: string | null;
+  /** The group's locations for a manager's sidebar; empty for staff. */
+  locations: Array<{ id: string; name: string }>;
+  /** Whether the account is linked to a person on the schedule, so "My shifts" has something to show. */
+  linked: boolean;
+}
+
+/** Everything the app shell shows, read in one session. */
+export async function navState(pool: pg.Pool, token: string | null): Promise<NavState | null> {
+  if (!token) return null;
+  const r = await gated(pool, token, null, async (ctx, client) => {
+    const base = { name: ctx.displayName, orgName: (await orgOf(client, ctx.orgId)).name, role: ctx.role, linked: ctx.personId !== null };
+    if (ctx.role === "staff") return { ...base, plan: null, locations: [] };
+    const entitlement = await currentEntitlement(client);
+    const locations = (await client.query<{ id: string; name: string }>("select id, name from locations order by name, id")).rows;
+    return { ...base, plan: entitlement.mode === "full" || entitlement.mode === "grace" ? entitlement.plan : null, locations };
+  });
+  return "kind" in r ? null : r;
+}
+
 /** Where "/" sends a visitor. */
 export async function homeTarget(pool: pg.Pool, token: string | null): Promise<"/login" | "/schedule" | "/my-shifts"> {
   const s = await sessionSummary(pool, token);
@@ -75,6 +97,11 @@ export interface SchedulePage {
   red: number;
   yellow: number;
   publication: { publishedAt: string; override: boolean; changedSince: boolean } | null;
+  /** The organization's rule settings the findings were measured against; null without a location. */
+  limits: { minRestMinutes: number; weeklyYellowMinutes: number; weeklyRedMinutes: number } | null;
+  dayparts: Record<"lunch" | "dinner", { start: string; end: string }> | null;
+  /** The location's coverage minimums; empty when the location has none. */
+  coverage: Array<{ station: string; daypart: "lunch" | "dinner"; minStaff: number; weekdays: number[] | null }>;
   access: { mode: string; plan: string | null; banner: string | null; canWrite: boolean; canPublish: boolean; canExportCsv: boolean; canExportPdf: boolean; canAsk: boolean; assistantConfigured: boolean };
   /** replay: answers come from a recorded round; suggestions: the recorded questions here, or null for the defaults. */
   assistant: { replay: boolean; suggestions: string[] | null };
@@ -112,7 +139,7 @@ export async function schedulePageState(
     };
     const assistant = { replay: config?.mode === "replay", suggestions: location ? recordedQuestions(config, location.name, weekStart) : null };
     const base = { kind: "ok" as const, role: ctx.role, timeZone, locations, weekStart, prevWeek: addDays(weekStart, -7), nextWeek: addDays(weekStart, 7), days, access, assistant };
-    if (!location) return { ...base, location: null, rows: [], people: [], findings: [], red: 0, yellow: 0, publication: null };
+    if (!location) return { ...base, location: null, rows: [], people: [], findings: [], red: 0, yellow: 0, publication: null, limits: null, dayparts: null, coverage: [] };
 
     const view = await weekView(ctx, client, { locationId: location.id, weekStart });
     const sheet = weekSheet(view, timeZone);
@@ -123,7 +150,7 @@ export async function schedulePageState(
           changedSince: view.publication.changedSince,
         }
       : null;
-    return { ...base, location, rows: sheet.rows, people: view.people, findings: sheet.findings, red: sheet.red, yellow: sheet.yellow, publication };
+    return { ...base, location, rows: sheet.rows, people: view.people, findings: sheet.findings, red: sheet.red, yellow: sheet.yellow, publication, limits: view.limits, dayparts: view.dayparts, coverage: view.coverage };
   });
 }
 

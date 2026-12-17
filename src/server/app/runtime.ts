@@ -4,6 +4,7 @@ import { requestOrigin } from "../auth/http.ts";
 import { createPool } from "../db/pool.ts";
 import { stripeBillingLinks, type BillingLinks } from "./billing.ts";
 import { AppError } from "./errors.ts";
+import { isCalendarDate, weekStartOf, type LocalDate } from "../rules/time.ts";
 
 let pool: { url: string; pool: pg.Pool } | null = null;
 
@@ -52,4 +53,22 @@ export function appOrigin(request: Request, env: Record<string, string | undefin
   if (env.APP_ORIGIN) return env.APP_ORIGIN;
   if (env.NODE_ENV === "production") throw new AppError("not_configured", "APP_ORIGIN is not set");
   return requestOrigin(request, undefined) ?? new URL(request.url).origin;
+}
+
+/**
+ * A demo frozen on one week (ROSTERLINE_DEMO_WEEK=YYYY-MM-DD): the Monday of that week, which
+ * the schedule opens on and "this week" means for a staff member's own shifts. Null otherwise.
+ */
+export function demoWeekStart(env: Record<string, string | undefined> = process.env): LocalDate | null {
+  const week = env.ROSTERLINE_DEMO_WEEK;
+  return week !== undefined && isCalendarDate(week) ? weekStartOf(week) : null;
+}
+
+/**
+ * The instant "now" stands for in a staff member's list: noon UTC on the demo Monday, which is
+ * that Monday in every zone from UTC-11 to UTC+11. Undefined without a demo week (the clock).
+ */
+export function demoNow(env: Record<string, string | undefined> = process.env): number | undefined {
+  const week = demoWeekStart(env);
+  return week === null ? undefined : Date.parse(`${week}T12:00:00Z`);
 }

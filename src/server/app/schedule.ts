@@ -150,6 +150,11 @@ export async function weekView(ctx: RequestContext, client: pg.PoolClient, query
     location,
     weekStart: query.weekStart,
     timeZone: policy.timeZone,
+    /** The house rules the findings were measured against, for the page to draw. */
+    limits: { minRestMinutes: policy.minRestMinutes, weeklyYellowMinutes: policy.weeklyYellowMinutes, weeklyRedMinutes: policy.weeklyRedMinutes },
+    dayparts: policy.dayparts,
+    /** This location's coverage minimums: what the coverage rule measures here, and nothing else. */
+    coverage: policy.coverage.filter((c) => c.locationId === location.id).map((c) => ({ station: c.station, daypart: c.daypart, minStaff: c.minStaff, weekdays: c.weekdays ? [...c.weekdays] : null })),
     shifts,
     people: people.rows.map((p) => ({ id: p.id, name: p.display_name })),
     findings,
@@ -221,6 +226,9 @@ export async function deleteShift(ctx: RequestContext, client: pg.PoolClient, id
  * shifts as they are now, applies the publish gate, checks the plan, then records the
  * decision together with the exact shifts staff will see.
  */
+/** The table check on the override reason; a database test reads its name from the catalog. */
+export const OVERRIDE_REASON_CHECK = "week_publications_override_reason_check";
+
 export async function publishWeek(ctx: RequestContext, client: pg.PoolClient, input: z.infer<typeof PublishInput>) {
   requireRole(ctx, "owner", "manager");
   const location = await requireLocation(client, input.locationId);
@@ -239,7 +247,8 @@ export async function publishWeek(ctx: RequestContext, client: pg.PoolClient, in
   const snapshot = rows.filter((r) => r.location_id === location.id && startsInWeek(r.starts_at.getTime(), bounds)).map(toView);
   const red = findings.filter((f) => f.severity === "red").length;
   const yellow = findings.filter((f) => f.severity === "yellow").length;
-  const { rows: inserted } = await client.query<{ id: string; published_at: Date }>(
+  const { rows: inserted } = await client
+    .query<{ id: string; published_at: Date }>(
     `insert into week_publications
        (org_id, location_id, week_start, published_by, override_reason, acknowledged_yellow, red_count, yellow_count, findings, shifts_snapshot)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id, published_at`,
@@ -255,7 +264,14 @@ export async function publishWeek(ctx: RequestContext, client: pg.PoolClient, in
       JSON.stringify(findings),
       JSON.stringify(snapshot),
     ],
-  );
+    )
+    .catch((error: unknown) => {
+      // decidePublish counts the reason the way the table's check does; if the two ever
+      // disagree, the refusal stays a 409 with the reason instead of a 500.
+      const e = error as { code?: string; constraint?: string };
+      if (e.code === "23514" && e.constraint === OVERRIDE_REASON_CHECK) throw new AppError("publish_blocked", "override_reason_too_short", { reason: "override_reason_too_short", findings });
+      throw error;
+    });
   const row = inserted[0] as { id: string; published_at: Date };
   return { id: row.id, publishedAt: row.published_at.toISOString(), override: decision.override, red, yellow, shifts: snapshot.length };
 }

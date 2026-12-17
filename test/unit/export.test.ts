@@ -81,6 +81,12 @@ test("the sheet flags shifts in red or invalid findings, never yellow ones or th
   assert.deepEqual(flags, { a: true, b: true, c: false, d: false });
   assert.deepEqual(sheet.findings.map((f) => f.message), ["Avery: Rest too short.", "Blake: Long week.", "Line short at dinner.", "Avery: Overlap."]);
   assert.deepEqual([sheet.red, sheet.yellow], [2, 1]);
+  // The screen's sentence comes from the numbers; a rest whose next shift is not on this
+  // sheet says "a shift", and a coverage finding without a station still reads.
+  const shortRest = weekSheet({ weekStart: WEEK, shifts: [], findings: [finding({ ruleId: "clopening", severity: "red", shiftIds: ["gone", "elsewhere"], personId: "p1", measured: 450, limit: 600 })], people: [{ id: "p1", name: "Avery" }] }, TZ);
+  assert.deepEqual(shortRest.findings.map((f) => [f.title, f.person, f.detail, f.rest]), [["Short rest", "Avery", "7 h 30 min of rest before a shift on Mon Dec 21. The minimum is 10 h.", "7.5 h"]]);
+  const overlap = weekSheet({ weekStart: WEEK, shifts: [], findings: [finding({ ruleId: "no_overlap", severity: "invalid", shiftIds: ["x", "y"], personId: "p1", measured: 30 })], people: [] }, TZ);
+  assert.deepEqual(overlap.findings.map((f) => [f.title, f.person, f.detail]), [["Overlapping shifts", "Unknown person", "Two shifts overlap by 30 min on Mon Dec 21."]]);
   // A split shift lists the earlier half first.
   assert.deepEqual(sheet.rows[0]?.cells[0]?.map((s) => s.id), ["a", "b"]);
   assert.equal(sheet.rows[0]?.hours, "12 h");

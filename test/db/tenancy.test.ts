@@ -32,13 +32,21 @@ describe("tenant isolation", () => {
     assert.deepEqual(rows[0], { rolsuper: false, rolbypassrls: false, user: "rosterline_app" });
   });
 
-  test("every tenant table has RLS enabled and forced", async () => {
-    const { rows } = await db.owner.query<{ relname: string; on: boolean; forced: boolean }>(
-      "select relname, relrowsecurity as on, relforcerowsecurity as forced from pg_class where relname = any($1) order by relname",
-      [[...TENANT_TABLES, "stripe_events"]],
+  test("every table holding an organization's rows has RLS forced, or the app role cannot touch it", async () => {
+    // Read from the catalog, so a table added later is checked without editing this test.
+    const { rows } = await db.owner.query<{ relname: string; forced: boolean; app: boolean }>(
+      `select c.relname, c.relrowsecurity and c.relforcerowsecurity as forced,
+              has_table_privilege('rosterline_app', c.oid, 'select, insert, update, delete') as app
+         from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r'
+          and (c.relname = 'organizations' or exists (
+                select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped))
+        order by c.relname`,
     );
-    assert.equal(rows.length, 6);
-    for (const r of rows) assert.deepEqual([r.relname, r.on, r.forced], [r.relname, true, true]);
+    assert.ok(rows.length >= 12, `found ${rows.length} tables`);
+    for (const t of [...TENANT_TABLES, "stripe_events", "week_publications"]) assert.ok(rows.some((r) => r.relname === t && r.forced), t);
+    // Sessions and Stripe customer links are reached only through security definer functions.
+    assert.deepEqual(rows.filter((r) => !r.forced).map((r) => [r.relname, r.app]), [["billing_customers", false], ["sessions", false]]);
   });
 
   test("each organization reads only its own rows", async () => {

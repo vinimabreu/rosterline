@@ -43,7 +43,9 @@ export function weekOverview(facts: WeekFacts) {
 export function personShifts(facts: WeekFacts, name: string) {
   const person = findPerson(facts.people, name);
   if (!person) {
-    return { found: false as const, note: `No one called "${name}" works at ${facts.location} this week.`, people: facts.people.map((p) => p.name) };
+    // The note never repeats what the model asked for: tool results are the checker's
+    // evidence, and an echoed name or date would count as found in the schedule.
+    return { found: false as const, note: `No one by that name works at ${facts.location} this week.`, people: facts.people.map((p) => p.name) };
   }
   return {
     found: true as const,
@@ -56,7 +58,7 @@ export function personShifts(facts: WeekFacts, name: string) {
 
 export function daySchedule(facts: WeekFacts, date: string) {
   const day = facts.days.find((d) => d.date === date);
-  if (!day) return { found: false as const, note: `${date} is not in the week of ${facts.weekStart}.`, days: facts.days };
+  if (!day) return { found: false as const, note: `That date is not in the week of ${facts.weekStart}.`, days: facts.days };
   const shifts = facts.people
     .flatMap((p) => p.shifts.filter((s) => s.date === date).map((s) => ({ name: p.name, station: s.station, start: s.start, end: s.end, endsNextDay: s.endsNextDay, hours: s.hours })))
     .sort((a, b) => a.start.localeCompare(b.start) || a.station.localeCompare(b.station) || a.name.localeCompare(b.name));

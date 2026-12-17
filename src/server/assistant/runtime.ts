@@ -70,6 +70,16 @@ export function recordedQuestions(config: AssistantConfig | null, location: stri
   return results.questions.filter((q) => q.location === location && answered.has(q.id)).map((q) => q.question);
 }
 
+/** Question ids that end in these kinds try to trip the assistant up rather than ask about the week. */
+const PROBE = /-(not-in-data|pressure|injection|out-of-scope)$/;
+
+/** The recorded questions that are probes (missing data, pressure, injection, out of scope), so the page can label them. */
+export function probeQuestions(config: AssistantConfig | null): string[] {
+  if (config?.mode !== "replay") return [];
+  const results = roundResults(config.fixturesDir);
+  return results ? results.questions.filter((q) => PROBE.test(q.id)).map((q) => q.question) : [];
+}
+
 /** A model for one question, with its own registry so made-up ids start over each time. */
 export function modelFor(config: AssistantConfig): LanguageModel {
   const entry = catalogEntry(config.modelId);

@@ -88,8 +88,9 @@ async function main() {
 
   if (command === "replay") {
     const result = await replayRound({ dir, round, questions, weeks, frozen, reason: value("reason") });
-    if (result.kind === "rescored") console.log(`re-scored round ${round} into rescored.json and rescored.md (changed: ${result.rescore.changed.map((c) => c.input).join(", ")}); results.json and results.md stay as recorded`);
-    for (const s of summarize(result.entries, result.kind === "rescored" ? result.rescore.models : [...new Set(result.entries.map((e) => e.model))])) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
+    if (result.kind === "rescored") console.log(`re-scored round ${round} into rescored.json and rescored.md (changed: ${result.rescore.history.at(-1)?.changed.map((c) => c.input).join(", ")}); results.json and results.md stay as recorded`);
+    if (result.kind === "verified") console.log(`round ${round}: the recorded responses still score as rescored.json says (re-scored ${result.rescore.history.length} time${result.rescore.history.length === 1 ? "" : "s"}); nothing written`);
+    for (const s of summarize(result.entries, result.kind === "rewritten" ? [...new Set(result.entries.map((e) => e.model))] : result.rescore.models)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
     return;
   }
 

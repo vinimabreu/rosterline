@@ -1,12 +1,15 @@
 # Assistant evaluation, round 1, re-scored
 
-The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored a second time by the code as it stands now, because:
+The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored again by later code, 2 times, for these reasons:
 
-> Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture.
+1. Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture. (changed: answer cb604da34541 → 8d9ef8e754b9, questions a1fae1a086cb → 0e4f4528f45e)
+
+2. The checker's header comment now says what the first re-score changed: an answer may also repeat the location, week start and time zone the instructions state. Comment only; the checker's behaviour is the same, so every score matches the first re-score. (changed: checker d7288cfcfe70 → ec64c2b874ac)
 
 Changed since the round was recorded (hash then, hash now):
 
 - answer: cb604da34541 → 8d9ef8e754b9
+- checker: d7288cfcfe70 → ec64c2b874ac
 - questions: a1fae1a086cb → 0e4f4528f45e
 
 results.md keeps the scores as recorded. Request settings, unchanged by this: at most 3 steps and 600 output tokens per step, no retries; anthropic: no reasoning options sent (provider defaults); openai: store false, reasoningEffort none; google: thinking level minimal.

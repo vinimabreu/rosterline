@@ -94,14 +94,38 @@ test("replay after a frozen input changed leaves the recorded results alone and 
     assert.equal(out.kind, "rescored");
     assert.deepEqual(names.map((f) => readFileSync(path.join(dir, f), "utf8")), files, "recorded results untouched");
     const saved = JSON.parse(readFileSync(path.join(dir, "rescored.json"), "utf8")) as Rescore;
-    assert.deepEqual(saved.changed, [{ input: "checker", recorded: "a1", now: "a2" }, { input: "extra", recorded: null, now: "x" }]);
-    assert.equal(saved.reason, "The checker now accepts the location.");
+    assert.deepEqual(saved.history, [{ reason: "The checker now accepts the location.", changed: [{ input: "checker", recorded: "a1", now: "a2" }, { input: "extra", recorded: null, now: "x" }] }]);
     const md = readFileSync(path.join(dir, "rescored.md"), "utf8");
-    assert.match(md, /> The checker now accepts the location\.\n/);
+    assert.match(md, /\n1\. The checker now accepts the location\. \(changed: checker a1 → a2, extra none → x\)\n/);
     assert.match(md, /- checker: a1 → a2\n- extra: none → x\n/);
     assert.match(md, /- Recorded: answered; expectation not met: the old rule\n- Now: answered; expectation not met: needs one of: rest \/ clopening\n/);
     assert.equal((md.match(/^### /gm) ?? []).length, 1, "only the entry that moved");
     assert.match(md, /openai: store false, reasoningEffort none; google: thinking level minimal/);
+
+    // A clean checkout at the same code: the replay confirms the re-score and writes nothing.
+    const third = { checker: "a2", weeks: "w1", extra: "x" };
+    const rescoredNames = ["rescored.json", "rescored.md"];
+    const rescoredFiles = rescoredNames.map((f) => readFileSync(path.join(dir, f), "utf8"));
+    assert.equal((await replayRound({ dir, round: 1, questions, weeks, frozen: third })).kind, "verified");
+    assert.equal((await replayRound({ dir, round: 1, questions, weeks, frozen: third, reason: "ignored when nothing changed" })).kind, "verified");
+    assert.deepEqual(rescoredNames.map((f) => readFileSync(path.join(dir, f), "utf8")), rescoredFiles);
+    // A re-score the current code no longer gives is an error, not a silent rewrite.
+    const tampered = { ...saved, entries: saved.entries.map((e, k) => (k === 0 ? { ...e, status: "withheld" as const } : e)) };
+    writeFileSync(path.join(dir, "rescored.json"), `${JSON.stringify(tampered, null, 2)}\n`);
+    await assert.rejects(replayRound({ dir, round: 1, questions, weeks, frozen: third }), /no longer score as rescored\.json says/);
+    writeFileSync(path.join(dir, "rescored.json"), rescoredFiles[0] as string);
+    // Another change: refused without a reason, then appended after the first, never over it.
+    await assert.rejects(replayRound({ dir, round: 1, questions, weeks, frozen: { ...third, checker: "a3" } }), /changed since the last re-score: checker\. /);
+    const again = await replayRound({ dir, round: 1, questions, weeks, frozen: { ...third, checker: "a3" }, reason: "A second fix." });
+    assert.equal(again.kind, "rescored");
+    const twice = JSON.parse(readFileSync(path.join(dir, "rescored.json"), "utf8")) as Rescore;
+    assert.deepEqual(twice.history.map((h) => h.reason), ["The checker now accepts the location.", "A second fix."]);
+    assert.deepEqual(twice.history[1]?.changed, [{ input: "checker", recorded: "a2", now: "a3" }]);
+    const md2 = readFileSync(path.join(dir, "rescored.md"), "utf8");
+    assert.match(md2, /scored again by later code, 2 times/);
+    assert.match(md2, /\n1\. The checker now accepts the location\. [^\n]*\n\n2\. A second fix\. \(changed: checker a2 → a3\)\n/);
+    assert.match(md2, /- checker: a1 → a3\n- extra: none → x\n/);
+    assert.deepEqual(names.map((f) => readFileSync(path.join(dir, f), "utf8")), files, "recorded results still untouched");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -114,7 +138,7 @@ test("the re-score report shows recorded and current scores and quotes each entr
   const q12: RoundEntry = { ...base, question: "q12-fix-suggestion", location: "Pier 9", status: "answered", shown: "x", unsupported: [], expectation: { pass: false, failed: ["needs one of: monday"] } };
   const q12now: RoundEntry = { ...q12, expectation: { pass: true, failed: [] } };
   const still: RoundEntry = { ...q12now, question: "q01-why-not-publish" };
-  const md = renderRescore({ round: 1, reason: "why", changed: [{ input: "answer", recorded: "0123456789abcdef", now: "fedcba9876543210" }], frozen: {}, models: [base.model], entries: [now, q12now, still] }, [base, q12, still], questions);
+  const md = renderRescore({ round: 1, history: [{ reason: "why", changed: [{ input: "answer", recorded: "0123456789abcdef", now: "fedcba9876543210" }] }], frozen: { answer: "fedcba9876543210" }, models: [base.model], entries: [now, q12now, still] }, [base, q12, still], questions, { answer: "0123456789abcdef" });
   assert.match(md, /### q12-fix-suggestion \(Pier 9\), anthropic:claude-haiku-5-5\n\n- Recorded: answered; expectation not met: needs one of: monday\n- Now: answered; expectation met\n/);
   assert.doesNotMatch(md, /### q01-why-not-publish/);
   assert.match(md, /- answer: 0123456789ab → fedcba987654\n/);

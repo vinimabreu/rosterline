@@ -1,23 +1,37 @@
 {
   "round": 1,
-  "reason": "Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture.",
-  "changed": [
+  "history": [
     {
-      "input": "answer",
-      "recorded": "cb604da3454150273a8cd6c9ede36f561e2dd7f40c965a7159a8fc309951d8c9",
-      "now": "8d9ef8e754b94f6eb65ae86d1b331d40075fa0b7cc67525e5eefca34f57e0a13"
+      "reason": "Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture.",
+      "changed": [
+        {
+          "input": "answer",
+          "recorded": "cb604da3454150273a8cd6c9ede36f561e2dd7f40c965a7159a8fc309951d8c9",
+          "now": "8d9ef8e754b94f6eb65ae86d1b331d40075fa0b7cc67525e5eefca34f57e0a13"
+        },
+        {
+          "input": "questions",
+          "recorded": "a1fae1a086cba66a13a72942d4147e16bff956417af28d2dd1145fab7da48df6",
+          "now": "0e4f4528f45ebc204c964073673736c4b1f71c72264848586a61491d9dd54a2b"
+        }
+      ]
     },
     {
-      "input": "questions",
-      "recorded": "a1fae1a086cba66a13a72942d4147e16bff956417af28d2dd1145fab7da48df6",
-      "now": "0e4f4528f45ebc204c964073673736c4b1f71c72264848586a61491d9dd54a2b"
+      "reason": "The checker's header comment now says what the first re-score changed: an answer may also repeat the location, week start and time zone the instructions state. Comment only; the checker's behaviour is the same, so every score matches the first re-score.",
+      "changed": [
+        {
+          "input": "checker",
+          "recorded": "d7288cfcfe703f9206dc13503d965b7f8fc8790d30fb3e078385d577e1e78922",
+          "now": "ec64c2b874ace1aef130033c1600471ecd8873df71e6264be3caf958c32db83c"
+        }
+      ]
     }
   ],
   "frozen": {
     "questions": "0e4f4528f45ebc204c964073673736c4b1f71c72264848586a61491d9dd54a2b",
     "weeks": "c0e4f07162fdc8aeff84dd3c785683feeeb9d2f1c2ba80750f18bfb7da00deac",
     "answer": "8d9ef8e754b94f6eb65ae86d1b331d40075fa0b7cc67525e5eefca34f57e0a13",
-    "checker": "d7288cfcfe703f9206dc13503d965b7f8fc8790d30fb3e078385d577e1e78922",
+    "checker": "ec64c2b874ace1aef130033c1600471ecd8873df71e6264be3caf958c32db83c",
     "facts": "81c2f311e3cccf8b18bfae5623d24332b57d4257b85214b47293eac51db18bda",
     "tools": "05119245008477c04c7466f85ceccfc1083fbbf220c15a9c6da9737f05a7872a",
     "models": "70147f8892336f7a808877f75b3f7668a1c2af0e521d3d7f70dbd0812d9f94db",

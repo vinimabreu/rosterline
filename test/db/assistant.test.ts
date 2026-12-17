@@ -1,6 +1,6 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { MockLanguageModelV4 } from "ai/test";
@@ -24,6 +24,7 @@ import { fakeProvider } from "../support/fake-providers.ts";
 process.env.ROSTERLINE_SCRYPT_LOG_N = "10";
 (globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
 
+const ROUND_1 = path.resolve(import.meta.dirname, "../../eval/assistant/round-1");
 const WEEK = "2026-12-21";
 const PASSWORD = "demo password for tests";
 const ORIGIN = "http://localhost:3000";
@@ -242,5 +243,25 @@ describe("the schedule assistant", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test("the committed round 1 answers on the page for the demo model exactly as its committed scores say", { skip: existsSync(path.join(ROUND_1, "manifest.json")) ? false : "round 1 has not been recorded" }, async () => {
+    await s.plan("active", "pro");
+    // What the compose demo runs: replay mode over the committed fixtures, no key, no network.
+    const config: AssistantConfig = { modelId: "anthropic:claude-haiku-5-5", mode: "replay", fixturesDir: path.join(ROUND_1, "fixtures") };
+    const scored = JSON.parse(readFileSync(path.join(ROUND_1, existsSync(path.join(ROUND_1, "rescored.json")) ? "rescored.json" : "results.json"), "utf8")) as { entries: RoundEntry[] };
+    const questions = QuestionsFile.parse(JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../eval/assistant/questions.json"), "utf8"))).questions;
+    let asked = 0;
+    for (const location of ["Juniper Ave", "Old Mill", "Pier 9"]) {
+      const offered: string[] = recordedQuestions(config, location, WEEK) ?? [];
+      for (const question of offered) {
+        const id = questions.find((q) => q.question === question && q.location === location)?.id;
+        const entry: RoundEntry | undefined = scored.entries.find((e) => e.model === config.modelId && e.question === id);
+        const answer = await ask(s.db.app, s.tokens.manager, input(question, location), { config, limiter: roomy() });
+        assert.deepEqual([answer.status, answer.answer], [entry?.status, entry?.shown], String(id));
+        asked += 1;
+      }
+    }
+    assert.equal(asked, 12);
   });
 });

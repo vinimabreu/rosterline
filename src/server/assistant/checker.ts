@@ -2,7 +2,9 @@
  * Checks a drafted answer against what the tools returned, with no model involved.
  *
  * - Every date, time, number and person's name in the answer must appear in the tool
- *   results. "7 am" and "07:00" are the same time; "Dec 21" is a date of the week.
+ *   results, or in the location, week start and time zone the instructions state (the
+ *   caller passes those in with the tool results). "7 am" and "07:00" are the same time;
+ *   "Dec 21" is a date of the week.
  * - Every red or invalid finding the model was shown must reach the reader: cited by the
  *   person's name or, for a finding about a day, by that day.
  *

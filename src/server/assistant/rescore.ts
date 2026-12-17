@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { ASSISTANT_LIMITS, PROVIDER_OPTIONS } from "./answer.ts";
 import { entryKey, EVAL_WEEK, frozenInputs, runRound, summarize, writeResults, type EvalQuestion, type FrozenWeeks, type RoundEntry, type RoundManifest } from "./eval.ts";
 import { directoryStore, SpendLimit } from "./model-fetch.ts";
@@ -22,17 +23,34 @@ export interface ChangedInput {
   now: string | null;
 }
 
+/** One re-score: why it was run and what had changed since the scoring before it. */
+export interface RescoreStep {
+  reason: string;
+  changed: ChangedInput[];
+}
+
 /** The recorded responses scored again by the current code, kept beside the round's own results. */
 export interface Rescore {
   round: number;
-  reason: string;
-  changed: ChangedInput[];
+  /** Every re-score in order; a new one is appended, never written over an earlier reason. */
+  history: RescoreStep[];
   frozen: Record<string, string>;
   models: ModelId[];
   entries: RoundEntry[];
 }
 
-export type ReplayOutcome = { kind: "rewritten"; entries: RoundEntry[] } | { kind: "rescored"; entries: RoundEntry[]; rescore: Rescore };
+export type ReplayOutcome =
+  | { kind: "rewritten"; entries: RoundEntry[] }
+  | { kind: "rescored"; entries: RoundEntry[]; rescore: Rescore }
+  /** The inputs match the last re-score and the responses still score as it says; nothing written. */
+  | { kind: "verified"; entries: RoundEntry[]; rescore: Rescore };
+
+function diff(before: Record<string, string>, now: Record<string, string>): ChangedInput[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(now)])]
+    .sort()
+    .filter((k) => before[k] !== now[k])
+    .map((k) => ({ input: k, recorded: before[k] ?? null, now: now[k] ?? null }));
+}
 
 export const REQUEST_SETTINGS = [
   `at most ${ASSISTANT_LIMITS.maxSteps} steps and ${ASSISTANT_LIMITS.maxOutputTokens} output tokens per step, no retries`,
@@ -45,18 +63,20 @@ export const REQUEST_SETTINGS = [
  * Rebuilds a round from its fixtures with no network. When a frozen input has changed
  * since the round was recorded, results.json and results.md are left as recorded and the
  * new scores go to rescored.json and rescored.md, with the reason and the changed hashes.
+ * When the inputs match the last re-score, the replay only confirms it.
  */
 export async function replayRound(o: { dir: string; round: number; questions: readonly EvalQuestion[]; weeks: FrozenWeeks; frozen: Record<string, string>; reason?: string }): Promise<ReplayOutcome> {
   const recorded = JSON.parse(readFileSync(path.join(o.dir, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
   const manifest = JSON.parse(readFileSync(path.join(o.dir, "manifest.json"), "utf8")) as RoundManifest;
-  const changed: ChangedInput[] = [...new Set([...Object.keys(manifest.frozen), ...Object.keys(o.frozen)])]
-    .sort()
-    .filter((k) => manifest.frozen[k] !== o.frozen[k])
-    .map((k) => ({ input: k, recorded: manifest.frozen[k] ?? null, now: o.frozen[k] ?? null }));
+  const changed = diff(manifest.frozen, o.frozen);
+  const rescoredFile = path.join(o.dir, "rescored.json");
+  const previous = changed.length > 0 && existsSync(rescoredFile) ? (JSON.parse(readFileSync(rescoredFile, "utf8")) as Rescore) : null;
+  const sinceLast = previous ? diff(previous.frozen, o.frozen) : changed;
   const reason = o.reason?.trim() ?? "";
-  if (changed.length > 0 && !reason) {
+  if (changed.length > 0 && sinceLast.length > 0 && !reason) {
+    const where = previous ? `since the last re-score: ${sinceLast.map((c) => c.input).join(", ")}` : `since round ${o.round} was recorded: ${changed.map((c) => c.input).join(", ")}`;
     throw new Error(
-      `changed since round ${o.round} was recorded: ${changed.map((c) => c.input).join(", ")}. results.json and results.md stay as recorded; ` +
+      `changed ${where}. results.json and results.md stay as recorded; ` +
         `to score the recorded responses with the current code, pass --reason "<what changed and why>" and the scores go to rescored.json and rescored.md`,
     );
   }
@@ -66,9 +86,13 @@ export async function replayRound(o: { dir: string; round: number; questions: re
     writeResults(o.dir, { round: o.round, models: recorded.models, runs: manifest.runs ?? 1, frozen: manifest.frozen, changedBetweenRuns: manifest.changedBetweenRuns ?? [] }, entries, o.questions);
     return { kind: "rewritten", entries };
   }
-  const rescore: Rescore = { round: o.round, reason, changed, frozen: o.frozen, models: recorded.models, entries };
-  writeFileSync(path.join(o.dir, "rescored.json"), `${JSON.stringify(rescore, null, 2)}\n`);
-  writeFileSync(path.join(o.dir, "rescored.md"), renderRescore(rescore, recorded.entries, o.questions));
+  if (previous && sinceLast.length === 0) {
+    if (!isDeepStrictEqual(entries, previous.entries)) throw new Error(`the recorded responses no longer score as rescored.json says, though no frozen input changed since it was written`);
+    return { kind: "verified", entries, rescore: previous };
+  }
+  const rescore: Rescore = { round: o.round, history: [...(previous?.history ?? []), { reason, changed: sinceLast }], frozen: o.frozen, models: recorded.models, entries };
+  writeFileSync(rescoredFile, `${JSON.stringify(rescore, null, 2)}\n`);
+  writeFileSync(path.join(o.dir, "rescored.md"), renderRescore(rescore, recorded.entries, o.questions, manifest.frozen));
   return { kind: "rescored", entries, rescore };
 }
 
@@ -78,7 +102,7 @@ const outcome = (e: RoundEntry) => {
   return `${e.status}${why}; expectation ${e.expectation.pass ? "met" : `not met: ${e.expectation.failed.join("; ")}`}`;
 };
 
-export function renderRescore(r: Rescore, recorded: readonly RoundEntry[], questions: readonly EvalQuestion[]): string {
+export function renderRescore(r: Rescore, recorded: readonly RoundEntry[], questions: readonly EvalQuestion[], recordedFrozen: Record<string, string>): string {
   const before = new Map(summarize(recorded, r.models).map((s) => [s.model, s]));
   const after = summarize(r.entries, r.models);
   const was = new Map(recorded.map((e) => [entryKey(e.model, e.question), e]));
@@ -90,13 +114,12 @@ export function renderRescore(r: Rescore, recorded: readonly RoundEntry[], quest
   const lines = [
     `# Assistant evaluation, round ${r.round}, re-scored`,
     "",
-    `The model responses are the ones recorded in round ${r.round}; nothing was sent to a provider again. They were scored a second time by the code as it stands now, because:`,
+    `The model responses are the ones recorded in round ${r.round}; nothing was sent to a provider again. They were scored again by later code, ${r.history.length === 1 ? "once" : `${r.history.length} times`}, for these reasons:`,
     "",
-    `> ${r.reason}`,
-    "",
+    ...r.history.flatMap((h, i) => [`${i + 1}. ${h.reason} (changed: ${h.changed.map((c) => `${c.input} ${short(c.recorded)} → ${short(c.now)}`).join(", ")})`, ""]),
     "Changed since the round was recorded (hash then, hash now):",
     "",
-    ...r.changed.map((c) => `- ${c.input}: ${short(c.recorded)} → ${short(c.now)}`),
+    ...diff(recordedFrozen, r.frozen).map((c) => `- ${c.input}: ${short(c.recorded)} → ${short(c.now)}`),
     "",
     "results.md keeps the scores as recorded. Request settings, unchanged by this: " + `${REQUEST_SETTINGS}.`,
     "",

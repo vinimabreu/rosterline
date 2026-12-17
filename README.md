@@ -8,9 +8,9 @@
 ![stripe](https://img.shields.io/badge/stripe-test%20mode-635bff)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
-![A manager signs in; Old Mill shows a host coverage gap and a week over the red line; Pier 9 shows a red rest finding and its shift drawer; the assistant answers from the schedule and a draft is withheld; the week is published with a written reason and exported as a PDF](assets/rosterline.gif)
+![A title card, then a manager signs in; Old Mill shows a host coverage gap and a week over the red line; Pier 9 shows a red rest finding and its shift drawer; the assistant answers from the schedule and a draft is withheld; the week is published with a written reason and exported as a PDF](assets/rosterline.gif)
 
-The recording is the compose demo below, driven in a browser: the seeded week, the rule engine's findings, and assistant answers replayed from the recorded evaluation round, with no model called. The caption bar was added to the page for the recording, and the last scene is the exported PDF rendered to an image. Video: [assets/rosterline.mp4](assets/rosterline.mp4).
+The recording is the compose demo below, driven in a browser: the seeded week, the rule engine's findings, and assistant answers replayed from the recorded evaluation round, with no model called. The title card at the start and the caption bar were added for the recording, and the last scene is the exported PDF rendered to an image. Video: [assets/rosterline.mp4](assets/rosterline.mp4).
 
 ## Screens
 

@@ -111,7 +111,7 @@ The assistant answers one question about one location's week. It is on the Pro p
 
 1. The week is read in a short transaction that closes before the model is called.
 2. The model gets three read-only tools (`week_overview`, `person_shifts`, `day_schedule`) over facts with no database ids in them.
-3. The draft goes to a deterministic checker. Every name, date, time and number in it must appear in the tool results, or be the location, week start and time zone the instructions state, and every red or invalid finding the model was shown must be cited by the person's name or the day. That last part is a name check: a draft that names Avery while calling the week fine still passes it. A draft that fails is withheld, and the reader gets the schedule's own summary instead.
+3. The draft goes to a deterministic checker. Every full name, date, clock time and number written in digits in it must appear in the tool results, or be the location, week start and time zone the instructions state, and every red or invalid finding the model was shown must be cited by the person's name or the day. That last part is a name check: a draft that names Avery while calling the week fine still passes it. A draft that fails is withheld, and the reader gets the schedule's own summary instead.
 4. Nothing is streamed, because nothing is shown before the check.
 
 Limits: 20 questions an hour per organization, counted per server process; at most 3 model steps and 600 output tokens per step; no retries. The checker reads names, dates, times and numbers; it does not judge whether a sentence reads the schedule correctly (see q04 below).
@@ -179,6 +179,7 @@ Without Stripe, the seeded group has no plan: schedules can be drafted, and publ
 - The Customer Portal configuration is created by script, but a portal session has not been tested end to end.
 - The assistant's question limit lives in each server process, so several instances would each allow 20 an hour.
 - The checker does not read numbers written as words ("three") or weekday names, does not catch a lone first name (even one the lookups did not return), and reads times written as "21h00" or "9 in the morning" only as bare numbers. A red finding about a person counts as cited when that person's full or first name appears anywhere in the draft, and a finding about a day when that day does.
+- The checker reads a name word by word and a number against the parts of the times and dates the lookups returned, so a name stitched from real ones passes ("Remy Singh" at Old Mill, from Remy Okafor and Marlow Singh), and so does a number that is only the hour or minute of a returned time or the day of a returned date ("15 h of rest" where the schedule holds 15:00).
 - Rest, weekly hours and the meal windows are stored per organization, but no screen or route changes them yet.
 
 ## License

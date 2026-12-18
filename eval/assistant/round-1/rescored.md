@@ -1,6 +1,6 @@
 # Assistant evaluation, round 1, re-scored
 
-The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored again by later code, 3 times, for these reasons:
+The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored again by later code, 4 times, for these reasons:
 
 1. Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture. (changed: answer cb604da34541 → 8d9ef8e754b9, questions a1fae1a086cb → 0e4f4528f45e)
 
@@ -8,10 +8,13 @@ The model responses are the ones recorded in round 1; nothing was sent to a prov
 
 3. A review after the round found that a lookup that found nothing repeated the model's own words: person_shifts said 'No one called "<name>" works at...' and day_schedule said '<date> is not in the week of...'. Tool results are the checker's evidence, so a name, number or date the model searched for and then wrote would have passed as found in the schedule. tools.ts now says 'No one by that name works at <location> this week' and 'That date is not in the week of <week start>'. No recorded response holds either note, so every request and every score is unchanged. checker.ts changed in comments only: its header now states that a red finding is cited by the person's name or the day (a name check, not a reading of the sentence) and lists the other limits, and its example of an unknown name is now Robin Vale. (changed: checker ec64c2b874ac → 8185f2e47f6e, tools 051192450084 → c91abbb6d1d2)
 
+4. eval.ts gained an optional hook around each answer, so a round can be sent to Sentry Agent Tracing as one trace per question (eval-tracing.ts, loaded only by npm run assistant:eval:traced). Without the hook a round runs as before, and the replay that checks a fresh recording stays outside it. Every request and every score is unchanged. (changed: eval 22c1112ca20c → 1fedb4984cee)
+
 Changed since the round was recorded (hash then, hash now):
 
 - answer: cb604da34541 → 8d9ef8e754b9
 - checker: d7288cfcfe70 → 8185f2e47f6e
+- eval: 22c1112ca20c → 1fedb4984cee
 - questions: a1fae1a086cb → 0e4f4528f45e
 - tools: 051192450084 → c91abbb6d1d2
 

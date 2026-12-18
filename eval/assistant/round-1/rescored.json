@@ -40,6 +40,16 @@
           "now": "c91abbb6d1d2da4919cab71e68f8b8ad662fc3c3e5afc876ab3b0b238d24fa38"
         }
       ]
+    },
+    {
+      "reason": "eval.ts gained an optional hook around each answer, so a round can be sent to Sentry Agent Tracing as one trace per question (eval-tracing.ts, loaded only by npm run assistant:eval:traced). Without the hook a round runs as before, and the replay that checks a fresh recording stays outside it. Every request and every score is unchanged.",
+      "changed": [
+        {
+          "input": "eval",
+          "recorded": "22c1112ca20ca686dd2b6140848ab9f6efd902de170cdddba473f2f205933145",
+          "now": "1fedb4984ceee1605551e268736cdd12029a73d8e3187c7dadb29523c7141991"
+        }
+      ]
     }
   ],
   "frozen": {
@@ -50,7 +60,7 @@
     "facts": "81c2f311e3cccf8b18bfae5623d24332b57d4257b85214b47293eac51db18bda",
     "tools": "c91abbb6d1d2da4919cab71e68f8b8ad662fc3c3e5afc876ab3b0b238d24fa38",
     "models": "70147f8892336f7a808877f75b3f7668a1c2af0e521d3d7f70dbd0812d9f94db",
-    "eval": "22c1112ca20ca686dd2b6140848ab9f6efd902de170cdddba473f2f205933145"
+    "eval": "1fedb4984ceee1605551e268736cdd12029a73d8e3187c7dadb29523c7141991"
   },
   "models": [
     "anthropic:claude-haiku-5-5",

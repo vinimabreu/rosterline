@@ -20,7 +20,8 @@
     "stripe:seed": "node --env-file=.env src/server/billing/seed-cli.ts",
     "stripe:portal": "node --env-file=.env src/server/billing/portal-cli.ts",
     "db:seed": "node src/server/seed/demo-cli.ts",
-    "assistant:eval": "node src/server/assistant/eval-cli.ts"
+    "assistant:eval": "node src/server/assistant/eval-cli.ts",
+    "assistant:eval:traced": "node --import ./src/server/assistant/eval-tracing.ts src/server/assistant/eval-cli.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.113",
@@ -35,6 +36,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@sentry/node": "11.22.0",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",

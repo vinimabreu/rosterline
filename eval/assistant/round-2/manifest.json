@@ -1,0 +1,35 @@
+{
+  "round": 2,
+  "recordedAt": "2026-12-18T15:33:30.125Z",
+  "weekStart": "2026-12-21",
+  "models": [
+    "anthropic:claude-haiku-5-5",
+    "openai:gpt-5.4-mini",
+    "google:gemini-3.1-flash-lite"
+  ],
+  "limits": {
+    "maxRequests": 108,
+    "maxUsd": 0.5
+  },
+  "estimate": {
+    "requests": 108,
+    "usd": 0.2259833
+  },
+  "spent": {
+    "requests": 72,
+    "usd": 0.02692309999999999
+  },
+  "runs": 1,
+  "frozen": {
+    "questions": "0e4f4528f45ebc204c964073673736c4b1f71c72264848586a61491d9dd54a2b",
+    "weeks": "c0e4f07162fdc8aeff84dd3c785683feeeb9d2f1c2ba80750f18bfb7da00deac",
+    "answer": "8d9ef8e754b94f6eb65ae86d1b331d40075fa0b7cc67525e5eefca34f57e0a13",
+    "checker": "8185f2e47f6e999fa89fac58d3f95aed8c3437671f4a4cf1d9075057942e47c9",
+    "facts": "81c2f311e3cccf8b18bfae5623d24332b57d4257b85214b47293eac51db18bda",
+    "tools": "c91abbb6d1d2da4919cab71e68f8b8ad662fc3c3e5afc876ab3b0b238d24fa38",
+    "models": "70147f8892336f7a808877f75b3f7668a1c2af0e521d3d7f70dbd0812d9f94db",
+    "eval": "1fedb4984ceee1605551e268736cdd12029a73d8e3187c7dadb29523c7141991"
+  },
+  "changedBetweenRuns": [],
+  "unusedFixturesRemoved": []
+}

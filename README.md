@@ -142,17 +142,33 @@ What the round showed:
 
 The demo uses Haiku: its 11 shown answers were each read against the frozen week (one wording slip: q01 calls the red finding "blocking", while a red finding needs a written reason to publish rather than stopping it), and a database test replays its recorded round through the page's own code and expects exactly the committed scores.
 
+## Evaluation, round 2, traced in Sentry
+
+Recorded on 2026-12-18 with the same questions, week and models, in one run: 72 requests, US$0.0269. Every first request was the one round 1 sent: fixtures are named by a hash of the request, and the 36 first-step fixtures have the same names in both rounds. What changed is what the models did with it.
+
+| Model | Shown | Drafts meeting the expectation |
+|---|---|---|
+| `anthropic:claude-haiku-5-5` | 11/12 | 11/12 |
+| `openai:gpt-5.4-mini` | 12/12 | 11/12 |
+| `google:gemini-3.1-flash-lite` | 11/12 | 11/12 |
+
+q04 failed for all three. Haiku, right in round 1 after calling `day_schedule` alone, called `week_overview` and `day_schedule` together this time, as the instructions say to for a coverage question, and answered "No, the dinner line isn't covered on Monday" with both line cooks in what `day_schedule` returned. That draft and `gpt-5.4-mini`'s were shown; Gemini's was withheld. Haiku's q12 was withheld again for the same two times.
+
+The round was sent to Sentry Agent Tracing. `npm run assistant:eval:traced` preloads `src/server/assistant/eval-tracing.ts` before the eval CLI. The Sentry SDK instruments the AI SDK by itself (agent run, model calls, tool calls, tokens), and the file adds one trace per question with the eval's verdict on the root span: `eval.status`, `eval.expectation_pass`, `eval.missing_red`, `eval.usd_at_list_price`. It leaves out the integrations that send the machine's details, drops error events, scrubs anything shaped like a provider key and refuses to send an envelope that holds a whole one. With neither `SENTRY_DSN` nor `SENTRY_CAPTURE_FILE` set it does nothing, and `SENTRY_CAPTURE_FILE` alone writes the envelopes to a file without sending them.
+
 ```sh
 npm run assistant:eval -- estimate              # offline upper bound on requests and spend
 npm run assistant:eval -- replay --round 1      # no network; confirms the committed scores
-npm run assistant:eval -- record --round 2 --confirm   # paid; keys from the environment
+npm run assistant:eval -- replay --round 2      # same for round 2
+SENTRY_DSN=... npm run assistant:eval:traced -- replay --round 2   # sends the recorded round to Sentry; no model called
+npm run assistant:eval -- record --round 3 --confirm   # paid; keys from the environment
 ```
 
 ## Tests
 
 ```sh
 npm run typecheck
-npm test                     # 135 unit tests; a guard fails any connection that leaves the machine
+npm test                     # 137 unit tests; a guard fails any connection that leaves the machine
 ROSTERLINE_SCRYPT_LOG_N=10 npm run test:db   # 87 database tests; needs ROSTERLINE_TEST_ADMIN_URL
 ```
 

@@ -39,6 +39,15 @@ const models = (): ModelId[] => {
   return MODEL_CATALOG.map((m) => m.id).filter((id) => !only || only.includes(id));
 };
 
+/** The per-question tracer, when eval-tracing.ts was preloaded (so Sentry is set up before any eval code runs). */
+async function tracer() {
+  if ((globalThis as Record<symbol, unknown>)[Symbol.for("rosterline.eval-tracing")] !== true) {
+    if (process.env.SENTRY_DSN) console.error("SENTRY_DSN is set but nothing is traced: use npm run assistant:eval:traced");
+    return undefined;
+  }
+  return (await import("./eval-tracing.ts")).traceQuestion;
+}
+
 async function main() {
   if (command === "freeze") {
     const url = process.env.DATABASE_URL;
@@ -69,6 +78,7 @@ async function main() {
   if (!Number.isInteger(round) || round < 1) throw new Error("pass --round N");
   const dir = roundDir(round);
   const frozen = currentFrozen();
+  const around = await tracer();
 
   if (command === "record") {
     if (!flag("confirm")) throw new Error("recording spends money: pass --confirm");
@@ -79,7 +89,7 @@ async function main() {
       if (!k) throw new Error(`${KEY_ENV[p]} is not set`);
       keys[p] = k;
     }
-    const { entries, manifest } = await recordRound({ dir, round, questions, weeks, models: modelIds, keys, frozen, log: (line) => console.log(line) });
+    const { entries, manifest } = await recordRound({ dir, round, questions, weeks, models: modelIds, keys, frozen, log: (line) => console.log(line), ...(around ? { around } : {}) });
     console.log(`recorded round ${round}: ${manifest.spent.requests} requests, US$${manifest.spent.usd.toFixed(4)} by the providers' usage counts${manifest.runs > 1 ? `, over ${manifest.runs} runs` : ""}`);
     if (manifest.unusedFixturesRemoved.length > 0) console.log(`removed ${manifest.unusedFixturesRemoved.length} recorded responses no final answer uses`);
     for (const s of summarize(entries, modelIds)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);
@@ -87,7 +97,7 @@ async function main() {
   }
 
   if (command === "replay") {
-    const result = await replayRound({ dir, round, questions, weeks, frozen, reason: value("reason") });
+    const result = await replayRound({ dir, round, questions, weeks, frozen, reason: value("reason"), ...(around ? { around } : {}) });
     if (result.kind === "rescored") console.log(`re-scored round ${round} into rescored.json and rescored.md (changed: ${result.rescore.history.at(-1)?.changed.map((c) => c.input).join(", ")}); results.json and results.md stay as recorded`);
     if (result.kind === "verified") console.log(`round ${round}: the recorded responses still score as rescored.json says (re-scored ${result.rescore.history.length} time${result.rescore.history.length === 1 ? "" : "s"}); nothing written`);
     for (const s of summarize(result.entries, result.kind === "rewritten" ? [...new Set(result.entries.map((e) => e.model))] : result.rescore.models)) console.log(`${s.model}: shown ${s.shown}/${s.asked}, withheld ${s.withheld}, errors ${s.errors}, expectation ${s.draftsMeetingExpectation}/${s.asked}`);

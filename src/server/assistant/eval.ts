@@ -187,6 +187,12 @@ export interface RoundOptions {
   recordedErrors?: ReadonlyMap<string, RoundEntry>;
   onEntry?: (entry: RoundEntry) => void;
   onExchange?: ModelFetchOptions["onExchange"];
+  /**
+   * Wraps the answer to one question, from the first request to the scored entry (a
+   * tracer opens one trace per question here). The replay that checks a fresh recording
+   * runs after it, outside the wrapper. Errors pass through unchanged.
+   */
+  around?: (question: { model: ModelId; id: string; location: string }, answer: () => Promise<RoundEntry>) => Promise<RoundEntry>;
 }
 
 const noNetwork = (async () => {
@@ -254,8 +260,11 @@ export async function runRound(o: RoundOptions): Promise<RoundEntry[]> {
         entry = recordedError;
       } else {
         try {
-          const { result, fixtures } = await askOnce(model, o.mode, q, week, o, o.limit);
-          entry = entryFrom(q, model, result, fixtures);
+          const answer = async () => {
+            const { result, fixtures } = await askOnce(model, o.mode, q, week, o, o.limit);
+            return entryFrom(q, model, result, fixtures);
+          };
+          entry = o.around ? await o.around({ model, id: q.id, location: q.location }, answer) : await answer();
           if (o.mode === "record") {
             const again = await askOnce(model, "replay", q, week, o, new SpendLimit({ maxRequests: ASSISTANT_LIMITS.maxSteps, maxUsd: 1 }));
             const replayed = entryFrom(q, model, again.result, again.fixtures);
@@ -313,6 +322,7 @@ export interface RecordRoundOptions {
   frozen: Record<string, string>;
   limits?: { maxRequests: number; maxUsd: number };
   baseFor?: RoundOptions["baseFor"];
+  around?: RoundOptions["around"];
   log?: (line: string) => void;
   now?: () => Date;
 }
@@ -369,6 +379,7 @@ export async function recordRound(o: RecordRoundOptions): Promise<{ entries: Rou
     entries = await runRound({
       mode: "record", questions: o.questions, weeks: o.weeks, models: o.models, store: directoryStore(fixturesDir), limit, keys: o.keys,
       ...(o.baseFor ? { baseFor: o.baseFor } : {}),
+      ...(o.around ? { around: o.around } : {}),
       onExchange: (e) => {
         if (!e.replayed) save();
       },

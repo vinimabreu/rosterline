@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { directoryStore, FixtureMissingError, memoryStore, SpendLimit } from "../../src/server/assistant/model-fetch.ts";
 import { MODEL_CATALOG, type ModelId } from "../../src/server/assistant/models.ts";
-import { entryKey, estimateRound, meetsExpectation, QuestionsFile, recordRound, renderReport, ROUND_LIMITS, runRound, summarize, type FrozenWeeks, type RoundEntry } from "../../src/server/assistant/eval.ts";
+import { entryKey, estimateRound, meetsExpectation, QuestionsFile, recordRound, renderReport, ROUND_LIMITS, runRound, summarize, type FrozenWeeks, type RoundEntry, type RoundOptions } from "../../src/server/assistant/eval.ts";
 import { currentFrozen, renderRescore, replayRound, type Rescore } from "../../src/server/assistant/rescore.ts";
 import { failingProvider, fakeProvider } from "../support/fake-providers.ts";
 
@@ -231,6 +231,36 @@ test("a whole round recorded against fake providers replays to the same results 
   assert.deepEqual(summarize(recorded, MODELS).map((s) => [s.model, s.shown, s.withheld, s.errors]), MODELS.map((m) => [m, 7, 5, 0]), "7 of the 12 questions are about Pier 9");
 });
 
+test("the optional hook wraps each recorded answer once, leaves the check replay outside, and changes nothing", async () => {
+  const text = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum is 10 h.";
+  const asked = questions.slice(0, 3);
+  const record = (o: Pick<RoundOptions, "around" | "onExchange"> = {}) =>
+    runRound({ mode: "record", questions: asked, weeks, models: MODELS, store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, text), ...o });
+  const plain = await record();
+  const wrapped: string[] = [];
+  let inside = false;
+  const exchanges: { replayed: boolean; inside: boolean }[] = [];
+  const hooked = await record({
+    around: async (q, answer) => {
+      wrapped.push(`${q.model} ${q.id} ${q.location}`);
+      inside = true;
+      try {
+        return await answer();
+      } finally {
+        inside = false;
+      }
+    },
+    onExchange: (e) => exchanges.push({ replayed: e.replayed, inside }),
+  });
+  assert.deepEqual(hooked, plain);
+  assert.deepEqual(wrapped, MODELS.flatMap((m) => asked.map((q) => `${m} ${q.id} ${q.location}`)));
+  assert.equal(exchanges.length, 36, "a tool call and a reply per answer, each recorded once and replayed once");
+  assert.ok(exchanges.every((e) => e.inside === !e.replayed), "recorded requests inside the hook, the check replay outside it");
+  // A provider error passes through the hook unchanged and still becomes an error entry.
+  const failed = await runRound({ mode: "record", questions: asked.slice(0, 1), weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: () => failingProvider(400, { calls: 0 }), around: (_q, answer) => answer() });
+  assert.match(failed[0]?.error ?? "", /^AI_APICallError 400$/);
+});
+
 test("a replay with a fixture missing stops instead of calling out", async () => {
   const store = memoryStore();
   await runRound({ mode: "record", questions: questions.slice(0, 1), weeks, models: MODELS.slice(0, 1), store, limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, "Avery Chen, 8 h of rest.") });
@@ -277,20 +307,22 @@ test("an error entry keeps only the error's name and status, and replays as reco
   assert.deepEqual(again, entries);
 });
 
-const ROUND_1 = path.join(ROOT, "round-1");
-test("round 1 replays from its fixtures: to the committed results, or to the re-score that names what changed", { skip: existsSync(path.join(ROUND_1, "manifest.json")) ? false : "round 1 has not been recorded" }, async () => {
-  const recorded = JSON.parse(readFileSync(path.join(ROUND_1, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
-  const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
-  const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(ROUND_1, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
-  const rescoredFile = path.join(ROUND_1, "rescored.json");
-  if (!existsSync(rescoredFile)) {
-    assert.deepEqual(entries, recorded.entries);
-    return;
-  }
-  const rescore = JSON.parse(readFileSync(rescoredFile, "utf8")) as Rescore;
-  assert.deepEqual(entries, rescore.entries, "the committed re-score is what the current code gives");
-  assert.deepEqual(rescore.frozen, currentFrozen(), "re-score again after changing a frozen input");
-  // Only the scoring moved: every model response is the one recorded.
-  const same = (e: RoundEntry) => [e.model, e.question, e.draft, e.fixtures, e.usage, e.toolsUsed, e.steps, e.error];
-  assert.deepEqual(entries.map(same), recorded.entries.map(same));
-});
+for (const round of [1, 2]) {
+  const dir = path.join(ROOT, `round-${round}`);
+  test(`round ${round} replays from its fixtures: to the committed results, or to the re-score that names what changed`, { skip: existsSync(path.join(dir, "manifest.json")) ? false : `round ${round} has not been recorded` }, async () => {
+    const recorded = JSON.parse(readFileSync(path.join(dir, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
+    const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
+    const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
+    const rescoredFile = path.join(dir, "rescored.json");
+    if (!existsSync(rescoredFile)) {
+      assert.deepEqual(entries, recorded.entries);
+      return;
+    }
+    const rescore = JSON.parse(readFileSync(rescoredFile, "utf8")) as Rescore;
+    assert.deepEqual(entries, rescore.entries, "the committed re-score is what the current code gives");
+    assert.deepEqual(rescore.frozen, currentFrozen(), "re-score again after changing a frozen input");
+    // Only the scoring moved: every model response is the one recorded.
+    const same = (e: RoundEntry) => [e.model, e.question, e.draft, e.fixtures, e.usage, e.toolsUsed, e.steps, e.error];
+    assert.deepEqual(entries.map(same), recorded.entries.map(same));
+  });
+}

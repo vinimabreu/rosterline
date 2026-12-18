@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ASSISTANT_LIMITS, PROVIDER_OPTIONS } from "./answer.ts";
-import { entryKey, EVAL_WEEK, frozenInputs, runRound, summarize, writeResults, type EvalQuestion, type FrozenWeeks, type RoundEntry, type RoundManifest } from "./eval.ts";
+import { entryKey, EVAL_WEEK, frozenInputs, runRound, summarize, writeResults, type EvalQuestion, type FrozenWeeks, type RoundEntry, type RoundManifest, type RoundOptions } from "./eval.ts";
 import { directoryStore, SpendLimit } from "./model-fetch.ts";
 import type { ModelId } from "./models.ts";
 
@@ -65,7 +65,7 @@ export const REQUEST_SETTINGS = [
  * new scores go to rescored.json and rescored.md, with the reason and the changed hashes.
  * When the inputs match the last re-score, the replay only confirms it.
  */
-export async function replayRound(o: { dir: string; round: number; questions: readonly EvalQuestion[]; weeks: FrozenWeeks; frozen: Record<string, string>; reason?: string }): Promise<ReplayOutcome> {
+export async function replayRound(o: { dir: string; round: number; questions: readonly EvalQuestion[]; weeks: FrozenWeeks; frozen: Record<string, string>; reason?: string; around?: RoundOptions["around"] }): Promise<ReplayOutcome> {
   const recorded = JSON.parse(readFileSync(path.join(o.dir, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
   const manifest = JSON.parse(readFileSync(path.join(o.dir, "manifest.json"), "utf8")) as RoundManifest;
   const changed = diff(manifest.frozen, o.frozen);
@@ -81,7 +81,7 @@ export async function replayRound(o: { dir: string; round: number; questions: re
     );
   }
   const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
-  const entries = await runRound({ mode: "replay", questions: o.questions, weeks: o.weeks, models: recorded.models, store: directoryStore(path.join(o.dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), recordedErrors: errors });
+  const entries = await runRound({ mode: "replay", questions: o.questions, weeks: o.weeks, models: recorded.models, store: directoryStore(path.join(o.dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), recordedErrors: errors, ...(o.around ? { around: o.around } : {}) });
   if (changed.length === 0) {
     writeResults(o.dir, { round: o.round, models: recorded.models, runs: manifest.runs ?? 1, frozen: manifest.frozen, changedBetweenRuns: manifest.changedBetweenRuns ?? [] }, entries, o.questions);
     return { kind: "rewritten", entries };

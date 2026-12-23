@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ASSISTANT_LIMITS, PROVIDER_OPTIONS } from "./answer.ts";
-import { entryKey, EVAL_WEEK, frozenInputs, runRound, summarize, writeResults, type EvalQuestion, type FrozenWeeks, type RoundEntry, type RoundManifest, type RoundOptions } from "./eval.ts";
+import { entryKey, EVAL_WEEK, frozenInputs, runRound, summarize, withheldFor, writeResults, type EvalQuestion, type FrozenWeeks, type RoundEntry, type RoundManifest, type RoundOptions } from "./eval.ts";
 import { directoryStore, SpendLimit } from "./model-fetch.ts";
 import type { ModelId } from "./models.ts";
 
@@ -98,7 +98,7 @@ export async function replayRound(o: { dir: string; round: number; questions: re
 
 const short = (h: string | null) => (h ? h.slice(0, 12) : "none");
 const outcome = (e: RoundEntry) => {
-  const why = e.status === "withheld" ? ` (${[...e.unsupported.map((u) => `${u.kind} "${u.text}"`), ...e.missingRed.map(() => "a red finding left out")].join(", ") || "empty answer"})` : "";
+  const why = e.status === "withheld" ? ` (${withheldFor(e)})` : "";
   return `${e.status}${why}; expectation ${e.expectation.pass ? "met" : `not met: ${e.expectation.failed.join("; ")}`}`;
 };
 

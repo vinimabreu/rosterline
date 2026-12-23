@@ -231,6 +231,14 @@ test("a whole round recorded against fake providers replays to the same results 
   assert.deepEqual(summarize(recorded, MODELS).map((s) => [s.model, s.shown, s.withheld, s.errors]), MODELS.map((m) => [m, 7, 5, 0]), "7 of the 12 questions are about Pier 9");
 });
 
+test("an entry cut at the token cap is withheld, and the report says it was not finished", async () => {
+  const text = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum is";
+  const asked = questions.filter((q) => q.location === "Pier 9").slice(0, 1);
+  const cut = await runRound({ mode: "record", questions: asked, weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, text, undefined, "max_tokens") });
+  assert.deepEqual(cut.map((e) => [e.status, e.finishReason, e.unsupported, e.missingRed]), [["withheld", "length", [], []]]);
+  assert.match(renderReport(1, cut, MODELS.slice(0, 1), asked, {}), /Withheld for: not finished \(length\)\./);
+});
+
 test("the optional hook wraps each recorded answer once, leaves the check replay outside, and changes nothing", async () => {
   const text = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum is 10 h.";
   const asked = questions.slice(0, 3);

@@ -1,4 +1,4 @@
-import { generateText, isStepCount, type LanguageModel } from "ai";
+import { generateText, isStepCount, type FinishReason, type LanguageModel } from "ai";
 import { checkAnswer, type Check } from "./checker.ts";
 import type { WeekFacts } from "./facts.ts";
 import { assistantTools } from "./tools.ts";
@@ -30,12 +30,14 @@ export function instructionsFor(facts: Pick<WeekFacts, "location" | "weekStart" 
 }
 
 export interface AssistantResult {
-  /** answered = the model's text passed the check; withheld = a summary built from the data instead. */
+  /** answered = the model finished and its text passed the check; withheld = a summary built from the data instead. */
   status: "answered" | "withheld";
   answer: string;
   /** The model's text, kept for evaluation logs; never sent to the browser when withheld. */
   draft: string;
   check: Check;
+  /** Why the last step ended, in the one set of names the AI SDK maps every provider to. */
+  finishReason: FinishReason;
   toolsUsed: string[];
   steps: number;
   usage: { inputTokens: number; outputTokens: number };
@@ -82,11 +84,16 @@ export async function askAssistant({ model, facts, question, knownNames, abortSi
     inputTokens: result.steps.reduce((n, s) => n + (s.usage.inputTokens ?? 0), 0),
     outputTokens: result.steps.reduce((n, s) => n + (s.usage.outputTokens ?? 0), 0),
   };
+  // Only "stop" is a finished answer. A draft cut at the token cap ("length"), one still
+  // asking for a tool at the last step ("tool-calls") or one that ended for a reason the
+  // SDK does not know ("other") can hold nothing but real facts and still be incomplete.
+  const shown = check.grounded && result.finishReason === "stop";
   return {
-    status: check.grounded ? "answered" : "withheld",
-    answer: check.grounded ? draft : factualSummary(facts),
+    status: shown ? "answered" : "withheld",
+    answer: shown ? draft : factualSummary(facts),
     draft,
     check,
+    finishReason: result.finishReason,
     toolsUsed: [...new Set(toolResults.map((r) => r.toolName))],
     steps: result.steps.length,
     usage,
@@ -95,7 +102,8 @@ export async function askAssistant({ model, facts, question, knownNames, abortSi
 
 /** Why a draft was withheld, in words a manager can read. Never includes the draft. */
 export function withheldReason(check: Check): string {
-  if (check.empty) return "The assistant did not finish an answer, so here is what the schedule says.";
+  // A draft that passed the check is withheld only when the model did not finish it.
+  if (check.empty || check.grounded) return "The assistant did not finish an answer, so here is what the schedule says.";
   const parts: string[] = [];
   const n = check.unsupported.length;
   if (n > 0) parts.push(`it mentioned ${check.unsupported.map((u) => u.text).join(", ")}, which ${n === 1 ? "is" : "are"} not in this week's schedule`);

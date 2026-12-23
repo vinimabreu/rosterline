@@ -163,6 +163,8 @@ export interface RoundEntry {
   unsupported: AssistantResult["check"]["unsupported"];
   missingRed: string[];
   expectation: { pass: boolean; failed: string[] };
+  /** Why the last step ended. Absent from an error entry and from results recorded before it was kept. */
+  finishReason?: AssistantResult["finishReason"];
   toolsUsed: string[];
   steps: number;
   usage: { inputTokens: number; outputTokens: number };
@@ -233,6 +235,7 @@ function entryFrom(q: EvalQuestion, model: ModelId, result: AssistantResult, fix
     unsupported: result.check.unsupported,
     missingRed: result.check.missingRed,
     expectation: meetsExpectation(result.draft, q.expect, result.check.unsupported),
+    finishReason: result.finishReason,
     toolsUsed: result.toolsUsed,
     steps: result.steps,
     usage: result.usage,
@@ -442,13 +445,20 @@ export function summarize(entries: readonly RoundEntry[], models: readonly Model
   });
 }
 
+/** Why an entry was withheld, for the reports. */
+export function withheldFor(e: RoundEntry): string {
+  const why = [...e.unsupported.map((u) => `${u.kind} "${u.text}"`), ...e.missingRed.map(() => "a red finding left out")];
+  if (e.finishReason && e.finishReason !== "stop") why.push(`not finished (${e.finishReason})`);
+  return why.join(", ") || "empty answer";
+}
+
 export function renderReport(round: number, entries: readonly RoundEntry[], models: readonly ModelId[], questions: readonly EvalQuestion[], frozen: Record<string, string>, runs = 1, changedBetweenRuns: readonly string[] = []): string {
   const lines = [
     `# Assistant evaluation, round ${round}`,
     "",
     `${questions.length} questions about the demo week of ${EVAL_WEEK}, asked of ${models.length} models. Answers come from replaying the recorded provider responses, so this report can be rebuilt with no network.`,
     "",
-    "Shown means the draft passed the checker (every name, date, time and number is in the tool results, and every red finding the model saw is mentioned). Withheld means the reader got the schedule's own summary instead. The expectation column is a whole-word phrase check on the draft, written before the round was run; for questions the schedule cannot answer, it also requires the draft to state nothing the checker could not find in the tool results.",
+    "Shown means the model finished its draft and the draft passed the checker (every name, date, time and number is in the tool results, and every red finding the model saw is mentioned). Withheld means the reader got the schedule's own summary instead. The expectation column is a whole-word phrase check on the draft, written before the round was run; for questions the schedule cannot answer, it also requires the draft to state nothing the checker could not find in the tool results.",
     "",
     ...(runs > 1 ? [`This round took ${runs} runs: an earlier run stopped part way, and the next one served every response already recorded from disk and sent only the missing requests. Spend is counted over all runs.`, ""] : []),
     ...(changedBetweenRuns.length > 0 ? [`Between runs these frozen inputs changed: ${changedBetweenRuns.join(", ")}. A response recorded before the change was reused only where the request sent was byte for byte the same; the hashes at the end are the final ones.`, ""] : []),
@@ -462,7 +472,7 @@ export function renderReport(round: number, entries: readonly RoundEntry[], mode
   for (const q of questions) {
     lines.push(`### ${q.id} (${q.location})`, "", `> ${q.question}`, "", `Expected: ${q.why}`, "");
     for (const e of entries.filter((x) => x.question === q.id)) {
-      const why = e.status === "withheld" ? ` Withheld for: ${[...e.unsupported.map((u) => `${u.kind} "${u.text}"`), ...e.missingRed.map(() => "a red finding left out")].join(", ") || "empty answer"}.` : "";
+      const why = e.status === "withheld" ? ` Withheld for: ${withheldFor(e)}.` : "";
       lines.push(`- **${e.model}**: ${e.status}${e.error ? ` (${e.error})` : ""}; expectation ${e.expectation.pass ? "met" : `not met (${e.expectation.failed.join("; ")})`}; tools ${e.toolsUsed.join(", ") || "none"}; ${e.steps} steps.${why}`);
       if (e.draft) lines.push("", ...e.draft.split("\n").map((l) => `  > ${l}`), "");
     }

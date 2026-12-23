@@ -160,7 +160,7 @@ test("a refusal with no facts passes, and an empty answer never does", () => {
 
 // ---------- scripted model runs ----------
 
-type Step = { tool: string; input?: object } | { text: string };
+type Step = { tool: string; input?: object; text?: string } | { text: string };
 
 /** A scripted model: each call returns the next step. Not a recording of any real model. */
 function scripted(steps: Step[]) {
@@ -171,7 +171,7 @@ function scripted(steps: Step[]) {
       const step = steps[Math.min(calls.length - 1, steps.length - 1)] as Step;
       const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 20, text: 20, reasoning: undefined } };
       if ("tool" in step) {
-        return { content: [{ type: "tool-call", toolCallId: `call-${calls.length}`, toolName: step.tool, input: JSON.stringify(step.input ?? {}) }], finishReason: { unified: "tool-calls", raw: undefined }, usage, warnings: [] };
+        return { content: [...(step.text ? [{ type: "text" as const, text: step.text }] : []), { type: "tool-call", toolCallId: `call-${calls.length}`, toolName: step.tool, input: JSON.stringify(step.input ?? {}) }], finishReason: { unified: "tool-calls", raw: undefined }, usage, warnings: [] };
       }
       return { content: [{ type: "text", text: step.text }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] };
     },
@@ -216,6 +216,32 @@ test("a scripted model that keeps calling tools is stopped after three calls", a
   const r = await askAssistant({ model, facts: FACTS, question: "Anything?", knownNames: KNOWN });
   assert.equal(calls.length, ASSISTANT_LIMITS.maxSteps);
   assert.deepEqual([r.status, r.check.empty], ["withheld", true]);
+});
+
+test("a last step that writes a sentence and still asks for a tool is not an answer", async () => {
+  const { model } = scripted([{ tool: "week_overview", text: "Avery Chen is short of rest and dinner on Wednesday has no line cook. Let me check who could cover it." }]);
+  const r = await askAssistant({ model, facts: FACTS, question: "Who can cover Wednesday?", knownNames: KNOWN });
+  assert.deepEqual([r.steps, r.finishReason, r.check.grounded, r.status], [ASSISTANT_LIMITS.maxSteps, "tool-calls", true, "withheld"]);
+});
+
+test("a draft the model did not finish is withheld under every provider's name for it, even when each fact in it is real", async () => {
+  const cut = "Avery Chen has 8 h of rest before Tuesday 07:00, and dinner on Wednesday has 0 of 1 line cooks, so the week cannot be published until someone is";
+  const cap = { anthropic: "max_tokens", openai: "length", google: "MAX_TOKENS" } as const;
+  for (const entry of MODEL_CATALOG) {
+    const askWith = (stop?: string) => {
+      const registry = modelRegistry({ keys: {}, fetchFor: (p) => fakeProvider(p, cut, undefined, stop) });
+      return askAssistant({ model: resolveModel(registry, entry.id), facts: FACTS, question: "Why can't I publish?", knownNames: KNOWN });
+    };
+    // The same words are shown when the provider says the model stopped by itself.
+    const whole = await askWith();
+    assert.deepEqual([whole.status, whole.finishReason], ["answered", "stop"], entry.id);
+    for (const [stop, unified] of [[cap[entry.provider], "length"], ["A_REASON_ADDED_LATER", "other"]] as const) {
+      const r = await askWith(stop);
+      assert.deepEqual([r.status, r.finishReason, r.check.grounded], ["withheld", unified, true], `${entry.id} ${stop}`);
+      assert.equal(r.answer, factualSummary(FACTS));
+      assert.equal(withheldReason(r.check), "The assistant did not finish an answer, so here is what the schedule says.");
+    }
+  }
 });
 
 test("the request carries no clock and no ids, so the same question is the same request", () => {

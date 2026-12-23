@@ -112,7 +112,8 @@ The assistant answers one question about one location's week. It is on the Pro p
 1. The week is read in a short transaction that closes before the model is called.
 2. The model gets three read-only tools (`week_overview`, `person_shifts`, `day_schedule`) over facts with no database ids in them.
 3. The draft goes to a deterministic checker. Every full name, date, clock time and number written in digits in it must appear in the tool results, or be the location, week start and time zone the instructions state, and every red or invalid finding the model was shown must be cited by the person's name or the day. That last part is a name check: a draft that names Avery while calling the week fine still passes it. A draft that fails is withheld, and the reader gets the schedule's own summary instead.
-4. Nothing is streamed, because nothing is shown before the check.
+4. A draft that passes is shown only if the model ended it on its own. One cut at the token cap, one still asking for a tool at the last step, or one that stopped for a reason the AI SDK does not know is withheld too, even when every fact in it is real.
+5. Nothing is streamed, because nothing is shown before the check.
 
 Limits: 20 questions an hour per organization, counted per server process; at most 3 model steps and 600 output tokens per step; no retries. The checker reads names, dates, times and numbers; it does not judge whether a sentence reads the schedule correctly (see q04 below).
 
@@ -130,9 +131,9 @@ Recorded on 2026-12-17 against the three providers: 75 requests, US$0.0268 at li
 | `openai:gpt-5.4-mini` | 10/12, unchanged | 10/12 as recorded, 11/12 re-scored |
 | `google:gemini-3.1-flash-lite` | 10/12 as recorded, 11/12 re-scored | 9/12 as recorded, 11/12 re-scored |
 
-"Shown" means the draft passed the checker. "Meeting the expectation" is a phrase check on the draft.
+"Shown" means the model finished the draft and it passed the checker. "Meeting the expectation" is a phrase check on the draft.
 
-The re-score comes from two scoring gaps the recorded output showed, both fixed after the round. The checker took only tool results as evidence, so a refusal that repeated the location and week given in the instructions was withheld (q10, two models that called no tool). And q12 accepted a shift's day only as a weekday or month name, while two models wrote the ISO date. Discount that second change: `gpt-5.4-mini`'s q12 draft names the Tuesday 07:00 shift by its ISO date but says it cannot tell which shift to move, so its point is a phrase match, not a better answer; Gemini's names both shifts and says either could move. A second re-score covered a comment in the checker's header and changed no score. A third, after a review, changed none either: a lookup that found nothing used to repeat the model's own words, which the checker would have taken as evidence, and no recorded response went down that path. `results.md` keeps the scores as recorded; `rescored.md` scores the same recorded responses with the current code and lists each reason with the hashes before and after. Replay refuses to rewrite a round's own results after any frozen input changes.
+The re-score comes from two scoring gaps the recorded output showed, both fixed after the round. The checker took only tool results as evidence, so a refusal that repeated the location and week given in the instructions was withheld (q10, two models that called no tool). And q12 accepted a shift's day only as a weekday or month name, while two models wrote the ISO date. Discount that second change: `gpt-5.4-mini`'s q12 draft names the Tuesday 07:00 shift by its ISO date but says it cannot tell which shift to move, so its point is a phrase match, not a better answer; Gemini's names both shifts and says either could move. A second re-score covered a comment in the checker's header and changed no score. A third, after a review, changed none either: a lookup that found nothing used to repeat the model's own words, which the checker would have taken as evidence, and no recorded response went down that path. The latest, which also covers round 2, came with the rule that an unfinished draft is never shown. It changed no score: of the 72 recorded drafts only Haiku's round 1 q12 stopped at the cap, and it was already withheld. `results.md` keeps the scores as recorded; `rescored.md` scores the same recorded responses with the current code and lists each reason with the hashes before and after. Replay refuses to rewrite a round's own results after any frozen input changes.
 
 What the round showed:
 
@@ -168,7 +169,7 @@ npm run assistant:eval -- record --round 3 --confirm   # paid; keys from the env
 
 ```sh
 npm run typecheck
-npm test                     # 137 unit tests; a guard fails any connection that leaves the machine
+npm test                     # 140 unit tests; a guard fails any connection that leaves the machine
 ROSTERLINE_SCRYPT_LOG_N=10 npm run test:db   # 87 database tests; needs ROSTERLINE_TEST_ADMIN_URL
 ```
 

@@ -65,17 +65,32 @@
           "now": "01f98115254cdb499da5cdbeabe9b37cee78d12f72f2164cf6ad567aca06aed8"
         }
       ]
+    },
+    {
+      "reason": "A draft is now shown only when the provider's own stop reason also says it is finished (end_turn, stop or STOP), next to the AI SDK's finishReason. The SDK reports Anthropic's stop_sequence and pause_turn as \"stop\", so a draft ended by either could be shown. eval.ts keeps the provider's word with each entry and names it in the reports. Of the 36 recorded drafts, 35 end with one of those three words; the other is Haiku's q12, max_tokens, already withheld. Every request and every score is unchanged.",
+      "changed": [
+        {
+          "input": "answer",
+          "recorded": "fa32a211c002db0cc6be8f48d6bf37a58734e4255d3af634c94055a5cfa4e760",
+          "now": "30a88a511490a40bc2d19d26878bbd2f58698236aea0830ea625d6efc8aaf5b9"
+        },
+        {
+          "input": "eval",
+          "recorded": "01f98115254cdb499da5cdbeabe9b37cee78d12f72f2164cf6ad567aca06aed8",
+          "now": "613cc821e9a7aebbb0aca0655e1a01811f50db3fbcaf123f4ed82e4698a07419"
+        }
+      ]
     }
   ],
   "frozen": {
     "questions": "0e4f4528f45ebc204c964073673736c4b1f71c72264848586a61491d9dd54a2b",
     "weeks": "c0e4f07162fdc8aeff84dd3c785683feeeb9d2f1c2ba80750f18bfb7da00deac",
-    "answer": "fa32a211c002db0cc6be8f48d6bf37a58734e4255d3af634c94055a5cfa4e760",
+    "answer": "30a88a511490a40bc2d19d26878bbd2f58698236aea0830ea625d6efc8aaf5b9",
     "checker": "8185f2e47f6e999fa89fac58d3f95aed8c3437671f4a4cf1d9075057942e47c9",
     "facts": "81c2f311e3cccf8b18bfae5623d24332b57d4257b85214b47293eac51db18bda",
     "tools": "c91abbb6d1d2da4919cab71e68f8b8ad662fc3c3e5afc876ab3b0b238d24fa38",
     "models": "70147f8892336f7a808877f75b3f7668a1c2af0e521d3d7f70dbd0812d9f94db",
-    "eval": "01f98115254cdb499da5cdbeabe9b37cee78d12f72f2164cf6ad567aca06aed8"
+    "eval": "613cc821e9a7aebbb0aca0655e1a01811f50db3fbcaf123f4ed82e4698a07419"
   },
   "models": [
     "anthropic:claude-haiku-5-5",
@@ -97,6 +112,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "week_overview"
       ],
@@ -126,6 +142,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "week_overview"
       ],
@@ -155,6 +172,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -184,6 +202,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "day_schedule"
       ],
@@ -213,6 +232,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "week_overview"
       ],
@@ -242,6 +262,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -271,6 +292,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "day_schedule"
       ],
@@ -300,6 +322,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -329,6 +352,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "week_overview"
       ],
@@ -358,6 +382,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [],
       "steps": 1,
       "usage": {
@@ -384,6 +409,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "end_turn",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -422,6 +448,7 @@
         "failed": []
       },
       "finishReason": "length",
+      "rawFinishReason": "max_tokens",
       "toolsUsed": [
         "week_overview",
         "person_shifts",
@@ -454,6 +481,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -483,6 +511,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -512,6 +541,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "day_schedule"
       ],
@@ -543,6 +573,7 @@
         ]
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -572,6 +603,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -603,6 +635,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -632,6 +665,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "day_schedule"
       ],
@@ -661,6 +695,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -690,6 +725,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -719,6 +755,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -750,6 +787,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -779,6 +817,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "stop",
       "toolsUsed": [
         "week_overview"
       ],
@@ -808,6 +847,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -837,6 +877,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -866,6 +907,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -900,6 +942,7 @@
         ]
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -929,6 +972,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -958,6 +1002,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -987,6 +1032,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "day_schedule"
       ],
@@ -1016,6 +1062,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "person_shifts"
       ],
@@ -1045,6 +1092,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -1074,6 +1122,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [],
       "steps": 1,
       "usage": {
@@ -1100,6 +1149,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview"
       ],
@@ -1129,6 +1179,7 @@
         "failed": []
       },
       "finishReason": "stop",
+      "rawFinishReason": "STOP",
       "toolsUsed": [
         "week_overview",
         "person_shifts"

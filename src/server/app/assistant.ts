@@ -59,6 +59,12 @@ export async function ask(pool: pg.Pool, token: string | null, input: z.infer<ty
     }
     throw new AppError("upstream_failed", "the assistant could not answer right now; the schedule itself is unaffected");
   }
+  if (result.status === "withheld") {
+    // Which model and how it ended, so a stop reason nobody expected shows up here first.
+    // Never the question or the draft: both can name people.
+    const { finishReason, rawFinishReason, check } = result;
+    console.warn("assistant draft withheld:", JSON.stringify({ model: typeof model === "string" ? model : model.modelId, finishReason, rawFinishReason, passedCheck: check.grounded }));
+  }
   return {
     status: result.status,
     answer: result.answer,

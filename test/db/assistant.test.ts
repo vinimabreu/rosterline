@@ -33,11 +33,11 @@ const GROUNDED = "Avery Chen has 8 h of rest before Tuesday 07:00; the minimum i
 const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 5, text: 5, reasoning: undefined } };
 
 /** A scripted model that answers at once, with no tool call. Not a recording of any real model. */
-const says = (text: string, onCall?: () => void) =>
+const says = (text: string, onCall?: () => void, raw = "end_turn") =>
   new MockLanguageModelV4({
     doGenerate: async () => {
       onCall?.();
-      return { content: [{ type: "text", text }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] };
+      return { content: [{ type: "text", text }], finishReason: { unified: "stop", raw }, usage, warnings: [] };
     },
   });
 
@@ -147,6 +147,27 @@ describe("the schedule assistant", () => {
       assert.doesNotMatch(`${e.message} ${logged.join(" ")}`, /sk-ant|org_123|x-api-key/);
     } finally {
       console.error = original;
+    }
+  });
+
+  test("a withheld draft is logged with the model and both stop reasons, never the question or the draft; a shown one is not logged", async () => {
+    await s.plan("active", "pro");
+    const logged: string[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => void logged.push(args.map(String).join(" "));
+    try {
+      const run = (model: MockLanguageModelV4) => ask(s.db.app, s.tokens.manager, input("Can Avery open on Tuesday?"), { model, limiter: roomy() });
+      // No tool is called here, so the draft that should pass states no fact.
+      const plain = "I can only read this week's schedule.";
+      assert.equal((await run(says(plain))).status, "answered");
+      assert.deepEqual(logged, []);
+      const paused = await run(says(plain, undefined, "pause_turn"));
+      assert.deepEqual([paused.status, paused.note], ["withheld", "The assistant did not finish an answer, so here is what the schedule says."]);
+      assert.equal((await run(says("Avery Chen can start at 10:45 instead."))).status, "withheld");
+      const line = (o: object) => `assistant draft withheld: ${JSON.stringify({ model: "mock-model-id", ...o })}`;
+      assert.deepEqual(logged, [line({ finishReason: "stop", rawFinishReason: "pause_turn", passedCheck: true }), line({ finishReason: "stop", rawFinishReason: "end_turn", passedCheck: false })]);
+    } finally {
+      console.warn = original;
     }
   });
 

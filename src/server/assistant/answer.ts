@@ -13,6 +13,20 @@ export const PROVIDER_OPTIONS = {
   google: { thinkingConfig: { thinkingLevel: "minimal" } },
 };
 
+/** Each provider's own word for a finished answer: Anthropic, OpenAI, Gemini. */
+const FINISHED_WORDS: ReadonlySet<string> = new Set(["end_turn", "stop", "STOP"]);
+
+/**
+ * True when the model ended the draft on its own. Both reasons have to say so, because each
+ * one hides something. The SDK turns Anthropic's stop_sequence and pause_turn into "stop", so
+ * only the provider's word shows them. OpenAI can say "stop" and put a refusal in another
+ * field, and Gemini says STOP for a tool call too; only the SDK's reason shows those. Neither
+ * shows a stop sequence sent to OpenAI or Gemini, and the assistant sends none.
+ */
+export function isFinished(finishReason: FinishReason, rawFinishReason: string | null): boolean {
+  return finishReason === "stop" && rawFinishReason !== null && FINISHED_WORDS.has(rawFinishReason);
+}
+
 /**
  * The standing instructions. No clock and no ids: the same week and question always
  * produce the same request, which is what lets a recorded answer be replayed.
@@ -38,6 +52,8 @@ export interface AssistantResult {
   check: Check;
   /** Why the last step ended, in the one set of names the AI SDK maps every provider to. */
   finishReason: FinishReason;
+  /** The provider's own word for it, or null when it sent none. */
+  rawFinishReason: string | null;
   toolsUsed: string[];
   steps: number;
   usage: { inputTokens: number; outputTokens: number };
@@ -84,16 +100,18 @@ export async function askAssistant({ model, facts, question, knownNames, abortSi
     inputTokens: result.steps.reduce((n, s) => n + (s.usage.inputTokens ?? 0), 0),
     outputTokens: result.steps.reduce((n, s) => n + (s.usage.outputTokens ?? 0), 0),
   };
-  // Only "stop" is a finished answer. A draft cut at the token cap ("length"), one still
-  // asking for a tool at the last step ("tool-calls") or one that ended for a reason the
-  // SDK does not know ("other") can hold nothing but real facts and still be incomplete.
-  const shown = check.grounded && result.finishReason === "stop";
+  // A draft cut at the token cap ("length"), one still asking for a tool at the last step
+  // ("tool-calls") or one that ended for a reason the SDK does not know ("other") can hold
+  // nothing but real facts and still be incomplete.
+  const rawFinishReason = result.rawFinishReason ?? null;
+  const shown = check.grounded && isFinished(result.finishReason, rawFinishReason);
   return {
     status: shown ? "answered" : "withheld",
     answer: shown ? draft : factualSummary(facts),
     draft,
     check,
     finishReason: result.finishReason,
+    rawFinishReason,
     toolsUsed: [...new Set(toolResults.map((r) => r.toolName))],
     steps: result.steps.length,
     usage,

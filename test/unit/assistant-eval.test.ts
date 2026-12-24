@@ -236,7 +236,9 @@ test("an entry cut at the token cap is withheld, and the report says it was not 
   const asked = questions.filter((q) => q.location === "Pier 9").slice(0, 1);
   const cut = await runRound({ mode: "record", questions: asked, weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, text, undefined, "max_tokens") });
   assert.deepEqual(cut.map((e) => [e.status, e.finishReason, e.unsupported, e.missingRed]), [["withheld", "length", [], []]]);
-  assert.match(renderReport(1, cut, MODELS.slice(0, 1), asked, {}), /Withheld for: not finished \(length\)\./);
+  assert.match(renderReport(1, cut, MODELS.slice(0, 1), asked, {}), /Withheld for: not finished \(length, max_tokens from the provider\)\./);
+  const paused = await runRound({ mode: "record", questions: asked, weeks, models: MODELS.slice(0, 1), store: memoryStore(), limit: new SpendLimit(ROUND_LIMITS), baseFor: (p) => fakeProvider(p, text, undefined, "pause_turn") });
+  assert.match(renderReport(1, paused, MODELS.slice(0, 1), asked, {}), /Withheld for: not finished \(stop, pause_turn from the provider\)\./);
 });
 
 test("the optional hook wraps each recorded answer once, leaves the check replay outside, and changes nothing", async () => {

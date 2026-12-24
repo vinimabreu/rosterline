@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { ASSISTANT_LIMITS, askAssistant, factualSummary, instructionsFor, withheldReason } from "../../src/server/assistant/answer.ts";
 import { checkAnswer } from "../../src/server/assistant/checker.ts";
 import { weekFacts, type FactsInput, type WeekFacts } from "../../src/server/assistant/facts.ts";
-import { catalogEntry, MODEL_CATALOG, modelRegistry, resolveModel, UnknownModelError } from "../../src/server/assistant/models.ts";
+import { catalogEntry, MODEL_CATALOG, modelRegistry, resolveModel, UnknownModelError, type ModelId } from "../../src/server/assistant/models.ts";
 import { canonicalJson, FixtureMissingError, fixtureKey, memoryStore, modelFetch, SpendLimit, SpendLimitError, usageOf } from "../../src/server/assistant/model-fetch.ts";
 import { daySchedule, findPerson, personShifts, weekOverview } from "../../src/server/assistant/tools.ts";
 import type { ShiftView } from "../../src/server/app/schedule.ts";
@@ -171,9 +171,9 @@ function scripted(steps: Step[]) {
       const step = steps[Math.min(calls.length - 1, steps.length - 1)] as Step;
       const usage = { inputTokens: { total: 100, noCache: 100, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 20, text: 20, reasoning: undefined } };
       if ("tool" in step) {
-        return { content: [...(step.text ? [{ type: "text" as const, text: step.text }] : []), { type: "tool-call", toolCallId: `call-${calls.length}`, toolName: step.tool, input: JSON.stringify(step.input ?? {}) }], finishReason: { unified: "tool-calls", raw: undefined }, usage, warnings: [] };
+        return { content: [...(step.text ? [{ type: "text" as const, text: step.text }] : []), { type: "tool-call", toolCallId: `call-${calls.length}`, toolName: step.tool, input: JSON.stringify(step.input ?? {}) }], finishReason: { unified: "tool-calls", raw: "tool_use" }, usage, warnings: [] };
       }
-      return { content: [{ type: "text", text: step.text }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] };
+      return { content: [{ type: "text", text: step.text }], finishReason: { unified: "stop", raw: "end_turn" }, usage, warnings: [] };
     },
   });
   return { model, calls };
@@ -242,6 +242,29 @@ test("a draft the model did not finish is withheld under every provider's name f
       assert.equal(withheldReason(r.check), "The assistant did not finish an answer, so here is what the schedule says.");
     }
   }
+});
+
+test("a draft is shown only when the SDK's reason and the provider's own word both say it is finished", async () => {
+  const text = "Avery Chen has 8 h of rest before Tuesday 07:00, and dinner on Wednesday has 0 of 1 line cooks.";
+  const askWith = async (id: ModelId, fetchFor: typeof fetch) => {
+    const r = await askAssistant({ model: resolveModel(modelRegistry({ keys: {}, fetchFor: () => fetchFor }), id), facts: FACTS, question: "Why can't I publish?", knownNames: KNOWN });
+    assert.equal(r.check.grounded, true);
+    return [r.status, r.finishReason, r.rawFinishReason];
+  };
+  for (const [id, raw] of [["anthropic:claude-haiku-5-5", "end_turn"], ["openai:gpt-5.4-mini", "stop"], ["google:gemini-3.1-flash-lite", "STOP"]] as const) {
+    assert.deepEqual(await askWith(id, fakeProvider(catalogEntry(id).provider, text)), ["answered", "stop", raw]);
+  }
+  // The SDK calls these two "stop"; only Anthropic's own word says the draft may be cut.
+  for (const raw of ["stop_sequence", "pause_turn"]) {
+    assert.deepEqual(await askWith("anthropic:claude-haiku-5-5", fakeProvider("anthropic", text, undefined, raw)), ["withheld", "stop", raw]);
+  }
+  // The other way round: OpenAI says "stop" and puts the refusal in a field of its own.
+  const refusing: typeof fetch = async (url, init) => {
+    const body = (await (await fakeProvider("openai", text)(url, init)).json()) as { choices: Array<{ message: { tool_calls?: unknown; refusal?: string } }> };
+    for (const c of body.choices) if (!c.message.tool_calls) c.message.refusal = "I can't help with that.";
+    return Response.json(body);
+  };
+  assert.deepEqual(await askWith("openai:gpt-5.4-mini", refusing), ["withheld", "content-filter", "stop"]);
 });
 
 test("the request carries no clock and no ids, so the same question is the same request", () => {

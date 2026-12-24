@@ -7,7 +7,7 @@ import { withSession } from "../app/context.ts";
 import { login } from "../app/identity.ts";
 import { weekView } from "../app/schedule.ts";
 import { DEMO_ACCOUNTS } from "../seed/demo.ts";
-import { ASSISTANT_LIMITS, askAssistant, instructionsFor, type AssistantResult } from "./answer.ts";
+import { ASSISTANT_LIMITS, askAssistant, instructionsFor, isFinished, type AssistantResult } from "./answer.ts";
 import { weekFacts, type WeekFacts } from "./facts.ts";
 import { canonicalJson, directoryStore, FixtureMissingError, modelFetch, SpendLimit, SpendLimitError, type FixtureStore, type ModelFetchOptions } from "./model-fetch.ts";
 import { catalogEntry, modelRegistry, priceOf, resolveModel, type ModelId, type ProviderName } from "./models.ts";
@@ -165,6 +165,8 @@ export interface RoundEntry {
   expectation: { pass: boolean; failed: string[] };
   /** Why the last step ended. Absent from an error entry and from results recorded before it was kept. */
   finishReason?: AssistantResult["finishReason"];
+  /** The provider's own word for it; absent where finishReason is. */
+  rawFinishReason?: AssistantResult["rawFinishReason"];
   toolsUsed: string[];
   steps: number;
   usage: { inputTokens: number; outputTokens: number };
@@ -236,6 +238,7 @@ function entryFrom(q: EvalQuestion, model: ModelId, result: AssistantResult, fix
     missingRed: result.check.missingRed,
     expectation: meetsExpectation(result.draft, q.expect, result.check.unsupported),
     finishReason: result.finishReason,
+    rawFinishReason: result.rawFinishReason,
     toolsUsed: result.toolsUsed,
     steps: result.steps,
     usage: result.usage,
@@ -448,7 +451,8 @@ export function summarize(entries: readonly RoundEntry[], models: readonly Model
 /** Why an entry was withheld, for the reports. */
 export function withheldFor(e: RoundEntry): string {
   const why = [...e.unsupported.map((u) => `${u.kind} "${u.text}"`), ...e.missingRed.map(() => "a red finding left out")];
-  if (e.finishReason && e.finishReason !== "stop") why.push(`not finished (${e.finishReason})`);
+  const raw = e.rawFinishReason ?? null;
+  if (e.finishReason && !isFinished(e.finishReason, raw)) why.push(`not finished (${e.finishReason}, ${raw ?? "nothing"} from the provider)`);
   return why.join(", ") || "empty answer";
 }
 

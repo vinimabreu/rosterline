@@ -52,7 +52,7 @@ services:
       ROSTERLINE_DEMO_WEEK: "2026-12-21"
       # Answers come from the recorded round; a question that was not recorded says so.
       ASSISTANT_MODEL: anthropic:claude-haiku-5-5
-      ASSISTANT_FIXTURES: /app/eval/assistant/round-1/fixtures
+      ASSISTANT_FIXTURES: /app/eval/assistant/round-3/fixtures
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

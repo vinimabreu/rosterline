@@ -1,6 +1,6 @@
 import { formatDuration } from "../rules/engine.ts";
 import { localDateOf, localTimeOf, type LocalDate, type LocalTime } from "../rules/time.ts";
-import type { Finding, Severity, Station } from "../rules/types.ts";
+import { DAYPARTS, STATIONS, type Daypart, type Finding, type Severity, type Station } from "../rules/types.ts";
 import { dayLabel, weekSheet } from "../app/week-sheet.ts";
 import type { ShiftView } from "../app/schedule.ts";
 
@@ -19,7 +19,26 @@ export interface WeekFacts {
   /** What publishing the current schedule still takes, by the publish rules; empty = ready. */
   toPublish: Array<"fix_invalid_findings_first" | "write_override_reason_for_red" | "acknowledge_yellow">;
   findings: FactFinding[];
+  /**
+   * One row per day and minimum. Only the weeks frozen for evaluation rounds 1 and 2 have
+   * none: they were recorded before it existed, and the tools answer them as they did then.
+   */
+  coverage?: FactCoverage[];
   people: FactPerson[];
+}
+
+/**
+ * A finding only says where a minimum is missed, so without this a station that is covered
+ * and one nobody set a minimum for look the same. The status is the rule engine's: short
+ * when it raised a coverage finding for that day, daypart and station, covered when it did not.
+ */
+export interface FactCoverage {
+  date: LocalDate;
+  day: string;
+  daypart: Daypart;
+  station: Station;
+  status: "covered" | "short";
+  needs: number;
 }
 
 export interface FactFinding {
@@ -55,6 +74,8 @@ export interface FactsInput {
   timeZone: string;
   shifts: ShiftView[];
   findings: Finding[];
+  /** This location's minimums; weekdays null means every day (Monday = 1). */
+  coverage: Array<{ station: Station; daypart: Daypart; minStaff: number; weekdays: number[] | null }>;
   people: Array<{ id: string; name: string }>;
   publication: { publishedAt: string; override: boolean; changedSince: boolean } | null;
 }
@@ -63,6 +84,20 @@ const SEVERITY_ORDER: Record<Severity, number> = { invalid: 0, red: 1, yellow: 2
 
 function amount(value: number, unit: Finding["unit"]): string {
   return unit === "minutes" ? formatDuration(value) : `${value} ${value === 1 ? "person" : "people"}`;
+}
+
+/** Every minimum that applies on each day of the week, by day, daypart and station. */
+function coverageRows(view: FactsInput, days: WeekFacts["days"]): FactCoverage[] {
+  return days.flatMap(({ date, day }, i) =>
+    DAYPARTS.flatMap((daypart) =>
+      STATIONS.flatMap((station) => {
+        const rules = view.coverage.filter((c) => c.station === station && c.daypart === daypart && c.minStaff > 0 && (!c.weekdays || c.weekdays.includes(i + 1)));
+        if (rules.length === 0) return [];
+        const short = view.findings.some((f) => f.ruleId === "coverage" && f.date === date && f.daypart === daypart && f.station === station);
+        return [{ date, day, daypart, station, status: short ? ("short" as const) : ("covered" as const), needs: Math.max(...rules.map((r) => r.minStaff)) }];
+      }),
+    ),
+  );
 }
 
 export function weekFacts(view: FactsInput): WeekFacts {
@@ -104,15 +139,17 @@ export function weekFacts(view: FactsInput): WeekFacts {
       : [...(totals.red > 0 ? (["write_override_reason_for_red"] as const) : []), ...(totals.yellow > 0 ? (["acknowledge_yellow"] as const) : [])];
   const p = view.publication;
   const publishedAt = p ? `${localDateOf(Date.parse(p.publishedAt), view.timeZone)} ${localTimeOf(Date.parse(p.publishedAt), view.timeZone)}` : null;
+  const days = sheet.days.map((d) => ({ date: d.date, day: d.label }));
   return {
     location: view.location.name,
     weekStart: view.weekStart,
     timeZone: view.timeZone,
-    days: sheet.days.map((d) => ({ date: d.date, day: d.label })),
+    days,
     totals,
     publication: { status: !p ? "not_published" : p.changedSince ? "changed_since_published" : "published", publishedAt, withOverride: p?.override ?? false },
     toPublish,
     findings,
+    coverage: coverageRows(view, days),
     people,
   };
 }

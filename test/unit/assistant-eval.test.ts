@@ -6,7 +6,7 @@ import path from "node:path";
 import { directoryStore, FixtureMissingError, memoryStore, SpendLimit } from "../../src/server/assistant/model-fetch.ts";
 import { MODEL_CATALOG, type ModelId } from "../../src/server/assistant/models.ts";
 import { entryKey, estimateRound, meetsExpectation, QuestionsFile, recordRound, renderReport, ROUND_LIMITS, runRound, summarize, type FrozenWeeks, type RoundEntry, type RoundOptions } from "../../src/server/assistant/eval.ts";
-import { currentFrozen, renderRescore, replayRound, type Rescore } from "../../src/server/assistant/rescore.ts";
+import { currentFrozen, renderRescore, replayRound, weeksFile, type Rescore } from "../../src/server/assistant/rescore.ts";
 import { failingProvider, fakeProvider } from "../support/fake-providers.ts";
 
 // The fake Gemini responses carry no thought signature; the SDK says so on every call.
@@ -14,7 +14,8 @@ import { failingProvider, fakeProvider } from "../support/fake-providers.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../eval/assistant");
 const questions = QuestionsFile.parse(JSON.parse(readFileSync(path.join(ROOT, "questions.json"), "utf8"))).questions;
-const weeks = JSON.parse(readFileSync(path.join(ROOT, "week-2026-12-21.json"), "utf8")) as FrozenWeeks;
+const frozenWeeks = (round: number) => JSON.parse(readFileSync(weeksFile(round), "utf8")) as FrozenWeeks;
+const weeks = frozenWeeks(3);
 const MODELS = MODEL_CATALOG.map((m) => m.id) as ModelId[];
 const noNetwork = (async () => {
   throw new Error("network used");
@@ -25,6 +26,9 @@ test("the frozen questions and week line up: every question names a frozen locat
   assert.equal(new Set(questions.map((q) => q.id)).size, 12);
   for (const q of questions) assert.ok(weeks.weeks.some((w) => w.location === q.location), q.id);
   assert.deepEqual(weeks.weeks.map((w) => [w.location, w.facts.totals.red, w.facts.totals.yellow]), [["Juniper Ave", 0, 1], ["Old Mill", 2, 0], ["Pier 9", 1, 0]]);
+  // Rounds 1 and 2 were asked about the same week, without the coverage rows.
+  assert.deepEqual(frozenWeeks(1), { ...weeks, weeks: weeks.weeks.map(({ facts: { coverage: _, ...facts }, ...w }) => ({ ...w, facts })) });
+  assert.equal(weeksFile(1), weeksFile(2));
   assert.doesNotMatch(JSON.stringify(weeks), /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
 });
 
@@ -317,12 +321,12 @@ test("an error entry keeps only the error's name and status, and replays as reco
   assert.deepEqual(again, entries);
 });
 
-for (const round of [1, 2]) {
+for (const round of [1, 2, 3]) {
   const dir = path.join(ROOT, `round-${round}`);
   test(`round ${round} replays from its fixtures: to the committed results, or to the re-score that names what changed`, { skip: existsSync(path.join(dir, "manifest.json")) ? false : `round ${round} has not been recorded` }, async () => {
     const recorded = JSON.parse(readFileSync(path.join(dir, "results.json"), "utf8")) as { models: ModelId[]; entries: RoundEntry[] };
     const errors = new Map(recorded.entries.filter((e) => e.status === "error").map((e) => [entryKey(e.model, e.question), e]));
-    const entries = await runRound({ mode: "replay", questions, weeks, models: recorded.models, store: directoryStore(path.join(dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
+    const entries = await runRound({ mode: "replay", questions, weeks: frozenWeeks(round), models: recorded.models, store: directoryStore(path.join(dir, "fixtures")), limit: new SpendLimit({ maxRequests: 10_000, maxUsd: 1 }), baseFor: () => noNetwork, recordedErrors: errors });
     const rescoredFile = path.join(dir, "rescored.json");
     if (!existsSync(rescoredFile)) {
       assert.deepEqual(entries, recorded.entries);
@@ -330,7 +334,7 @@ for (const round of [1, 2]) {
     }
     const rescore = JSON.parse(readFileSync(rescoredFile, "utf8")) as Rescore;
     assert.deepEqual(entries, rescore.entries, "the committed re-score is what the current code gives");
-    assert.deepEqual(rescore.frozen, currentFrozen(), "re-score again after changing a frozen input");
+    assert.deepEqual(rescore.frozen, currentFrozen(round), "re-score again after changing a frozen input");
     // Only the scoring moved: every model response is the one recorded.
     const same = (e: RoundEntry) => [e.model, e.question, e.draft, e.fixtures, e.usage, e.toolsUsed, e.steps, e.error];
     assert.deepEqual(entries.map(same), recorded.entries.map(same));

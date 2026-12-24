@@ -1,6 +1,6 @@
 # Assistant evaluation, round 1, re-scored
 
-The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored again by later code, 6 times, for these reasons:
+The model responses are the ones recorded in round 1; nothing was sent to a provider again. They were scored again by later code, 7 times, for these reasons:
 
 1. Two scoring gaps showed in the recorded output and were fixed after round 1. First, the checker accepted only what tool results returned, so a refusal that repeated the location and week start given in the instructions was withheld (q10, Haiku and Gemini, which called no tool); answer.ts now also hands the checker the location, week start and time zone from the instructions. Second, q12 accepted the shift's day only as a weekday or month name; questions.json now also accepts 2026-12-21 and 2026-12-22, the ISO dates gpt-5.4-mini and Gemini used. answer.ts also moved its provider options into a named constant with the same values, so every request is byte for byte the one recorded and each response replayed from its fixture. (changed: answer cb604da34541 → 8d9ef8e754b9, questions a1fae1a086cb → 0e4f4528f45e)
 
@@ -14,13 +14,16 @@ The model responses are the ones recorded in round 1; nothing was sent to a prov
 
 6. A draft is now shown only when the provider's own stop reason also says it is finished (end_turn, stop or STOP), next to the AI SDK's finishReason. The SDK reports Anthropic's stop_sequence and pause_turn as "stop", so a draft ended by either could be shown. eval.ts keeps the provider's word with each entry and names it in the reports. Of the 36 recorded drafts, 35 end with one of those three words; the other is Haiku's q12, max_tokens, already withheld. Every request and every score is unchanged. (changed: answer fa32a211c002 → 30a88a511490, eval 01f98115254c → 613cc821e9a7)
 
+7. The two schedule tools now also say, per day and station, whether a minimum is covered, short or not set. This round keeps the week it was recorded on, which has no such rows, so every request it recorded is unchanged. (changed: facts 81c2f311e3cc → 588ac658fb8c, tools c91abbb6d1d2 → 93266bea2566)
+
 Changed since the round was recorded (hash then, hash now):
 
 - answer: cb604da34541 → 30a88a511490
 - checker: d7288cfcfe70 → 8185f2e47f6e
 - eval: 22c1112ca20c → 613cc821e9a7
+- facts: 81c2f311e3cc → 588ac658fb8c
 - questions: a1fae1a086cb → 0e4f4528f45e
-- tools: 051192450084 → c91abbb6d1d2
+- tools: 051192450084 → 93266bea2566
 
 results.md keeps the scores as recorded. Request settings, unchanged by this: at most 3 steps and 600 output tokens per step, no retries; anthropic: no reasoning options sent (provider defaults); openai: store false, reasoningEffort none; google: thinking level minimal.
 

@@ -8,7 +8,8 @@ import { catalogEntry, MODEL_CATALOG, modelRegistry, resolveModel, UnknownModelE
 import { canonicalJson, FixtureMissingError, fixtureKey, memoryStore, modelFetch, SpendLimit, SpendLimitError, usageOf } from "../../src/server/assistant/model-fetch.ts";
 import { daySchedule, findPerson, personShifts, weekOverview } from "../../src/server/assistant/tools.ts";
 import type { ShiftView } from "../../src/server/app/schedule.ts";
-import type { Finding } from "../../src/server/rules/types.ts";
+import { evaluateWeek } from "../../src/server/rules/engine.ts";
+import type { Finding, Policy } from "../../src/server/rules/types.ts";
 import { zonedTimeToInstant } from "../../src/server/rules/time.ts";
 import { fakeProvider } from "../support/fake-providers.ts";
 
@@ -33,7 +34,7 @@ function input(): FactsInput {
   ];
   const findings: Finding[] = [
     { ruleId: "clopening", severity: "red", shiftIds: ["s1", "s2"], personId: ID.avery, date: "2026-12-22", measured: 480, limit: 600, unit: "minutes", message: "Rest of 8 h before the shift starting 2026-12-22 07:00; the minimum is 10 h." },
-    { ruleId: "coverage", severity: "red", shiftIds: [], date: "2026-12-23", measured: 0, limit: 1, unit: "staff", message: "dinner on 2026-12-23: line has 0 of 1 needed." },
+    { ruleId: "coverage", severity: "red", shiftIds: [], date: "2026-12-23", station: "line", daypart: "dinner", measured: 0, limit: 1, unit: "staff", message: "dinner on 2026-12-23: line has 0 of 1 needed." },
   ];
   return {
     location: { name: "Pier 9" },
@@ -41,6 +42,7 @@ function input(): FactsInput {
     timeZone: TZ,
     shifts,
     findings,
+    coverage: [{ station: "line", daypart: "dinner", minStaff: 1, weekdays: [1, 3] }],
     people: [
       { id: ID.avery, name: "Avery Chen" },
       { id: ID.blake, name: "Blake Morgan" },
@@ -71,6 +73,73 @@ test("week facts carry names, local dates and times in a fixed order, and no dat
     ["coverage", null, "0 people", "1 person"],
   ]);
   assert.deepEqual(FACTS.people.find((p) => p.name === "Blake Morgan")?.shifts.at(-1), { date: "2026-12-27", day: "Sun Dec 27", start: "22:00", end: "03:00", endsNextDay: true, station: "dish", hours: "5 h" });
+});
+
+test("each day says covered, short or no minimum set, by the rule engine's own findings", () => {
+  const night = (id: string, date: string, start: string, hours: number, station: ShiftView["station"]) => shift(id, ID.blake, "Blake Morgan", date, start, hours, station);
+  const shifts = [
+    night("m1", "2026-12-21", "15:00", 8, "line"),
+    // On the floor for part of Tuesday's dinner only, which is short, not covered.
+    night("m2", "2026-12-22", "17:00", 3, "line"),
+    night("m3", "2026-12-26", "15:00", 8, "server"),
+  ];
+  // Two minimums for the line on Monday, a weekend-only one, and one set to 0. Saturday
+  // has a server at dinner, no host, and nobody at lunch: covered beside short, both ways.
+  const coverage: FactsInput["coverage"] = [
+    { station: "line", daypart: "dinner", minStaff: 1, weekdays: [1, 2] },
+    { station: "line", daypart: "dinner", minStaff: 2, weekdays: [1] },
+    { station: "server", daypart: "dinner", minStaff: 1, weekdays: [6, 7] },
+    { station: "server", daypart: "lunch", minStaff: 1, weekdays: [6] },
+    { station: "host", daypart: "dinner", minStaff: 1, weekdays: [6] },
+    { station: "dish", daypart: "dinner", minStaff: 0, weekdays: null },
+  ];
+  const policy: Policy = {
+    timeZone: TZ, minRestMinutes: 600, weeklyYellowMinutes: 2400, weeklyRedMinutes: 3000,
+    dayparts: { lunch: { start: "11:00", end: "15:00" }, dinner: { start: "17:00", end: "22:00" } },
+    coverage: coverage.map(({ weekdays, ...c }) => ({ ...c, locationId: "loc", ...(weekdays ? { weekdays } : {}) })),
+  };
+  const engineShifts = shifts.map((s) => ({ id: s.id, personId: s.personId, locationId: s.locationId, station: s.station, start: Date.parse(s.start), end: Date.parse(s.end) }));
+  const findings = evaluateWeek({ weekStart: WEEK, policy, shifts: engineShifts });
+  const facts = weekFacts({ ...input(), shifts, coverage, findings });
+
+  assert.deepEqual(facts.coverage?.map((c) => `${c.day}: ${c.daypart} ${c.station} ${c.status}, needs ${c.needs}`), [
+    "Mon Dec 21: dinner line short, needs 2",
+    "Tue Dec 22: dinner line short, needs 1",
+    "Sat Dec 26: lunch server short, needs 1",
+    "Sat Dec 26: dinner server covered, needs 1",
+    "Sat Dec 26: dinner host short, needs 1",
+    "Sun Dec 27: dinner server short, needs 1",
+  ]);
+  const key = (c: { date: string; daypart?: string | undefined; station?: string | undefined }) => `${c.date} ${c.daypart} ${c.station}`;
+  assert.deepEqual(new Set(facts.coverage?.filter((c) => c.status === "short").map(key)), new Set(findings.filter((f) => f.ruleId === "coverage").map(key)), "short exactly where the engine found a gap");
+
+  const everyStation = ["line", "server", "host", "dish"];
+  assert.deepEqual(weekOverview(facts).coverage, {
+    minimums: facts.coverage,
+    noMinimum: [
+      { daypart: "lunch", stations: ["line", "host", "dish"] },
+      { daypart: "lunch", stations: ["server"], dates: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-27"] },
+      { daypart: "dinner", stations: ["dish"] },
+      { daypart: "dinner", stations: ["line"], dates: ["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"] },
+      { daypart: "dinner", stations: ["server"], dates: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"] },
+      { daypart: "dinner", stations: ["host"], dates: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-27"] },
+    ],
+  });
+  const wednesday = daySchedule(facts, "2026-12-23");
+  assert.deepEqual(wednesday.found && wednesday.coverage, { minimums: [], noMinimum: [{ daypart: "lunch", stations: everyStation }, { daypart: "dinner", stations: everyStation }] });
+  const saturday = daySchedule(facts, "2026-12-26");
+  assert.deepEqual(saturday.found && saturday.coverage?.minimums.map((c) => [c.daypart, c.station, c.status]), [["lunch", "server", "short"], ["dinner", "server", "covered"], ["dinner", "host", "short"]]);
+
+  // The week of rounds 1 and 2 has no rows, and the tools answer it as they did when it was recorded.
+  const { coverage: _, ...before } = facts;
+  const day = daySchedule(before, "2026-12-21");
+  assert.deepEqual(["coverage" in weekOverview(before), "coverage" in day], [false, false]);
+});
+
+test("a station that is short is asked for once, by its finding, and the rows give the checker no new times", () => {
+  const c = checkAnswer("Yes, the line is covered on Monday.", overview, KNOWN);
+  assert.equal(c.missingRed.length, FACTS.findings.filter((f) => f.severity === "red").length);
+  assert.doesNotMatch(JSON.stringify(weekOverview(FACTS).coverage), /\d{2}:\d{2}/);
 });
 
 test("a person is found by full name, or by a first or last name only one person has", () => {

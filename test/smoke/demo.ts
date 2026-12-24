@@ -14,7 +14,7 @@ const pdfOut = process.argv[3] ?? "pier-9.pdf";
 const password = process.env.ROSTERLINE_DEMO_PASSWORD ?? "harbor-street-demo";
 const MODEL = "anthropic:claude-haiku-5-5";
 const WEEK = "2026-12-21";
-const round = path.resolve(import.meta.dirname, "../../eval/assistant/round-1");
+const round = path.resolve(import.meta.dirname, "../../eval/assistant/round-3");
 
 interface Entry { model: string; question: string; location: string; status: string; shown: string | null }
 interface Question { id: string; location: string; question: string }

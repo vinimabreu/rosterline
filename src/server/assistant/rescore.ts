@@ -10,9 +10,18 @@ import type { ModelId } from "./models.ts";
 export const FROZEN_SOURCES = ["answer", "checker", "facts", "tools", "models", "eval"] as const;
 export const EVAL_ROOT = path.resolve(import.meta.dirname, "../../../eval/assistant");
 
-export function currentFrozen(root = EVAL_ROOT): Record<string, string> {
+/**
+ * The frozen week a round was asked about. Rounds 1 and 2 keep the one they were recorded
+ * on, from before the facts carried the coverage rows: with those rows in the tool results
+ * their recorded requests would no longer match.
+ */
+export function weeksFile(round: number, root = EVAL_ROOT): string {
+  return path.join(root, round <= 2 ? `week-${EVAL_WEEK}.json` : `week-${EVAL_WEEK}-coverage.json`);
+}
+
+export function currentFrozen(round: number, root = EVAL_ROOT): Record<string, string> {
   return frozenInputs(
-    { questions: path.join(root, "questions.json"), weeks: path.join(root, `week-${EVAL_WEEK}.json`) },
+    { questions: path.join(root, "questions.json"), weeks: weeksFile(round, root) },
     Object.fromEntries(FROZEN_SOURCES.map((n) => [n, path.join(import.meta.dirname, `${n}.ts`)])),
   );
 }

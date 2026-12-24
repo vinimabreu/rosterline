@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createPool } from "../db/pool.ts";
 import { KEY_ENV, MODEL_CATALOG, type ModelId, type ProviderName } from "./models.ts";
-import { demoWeeks, estimateRound, EVAL_WEEK, QuestionsFile, recordRound, ROUND_LIMITS, summarize, type FrozenWeeks } from "./eval.ts";
-import { currentFrozen, EVAL_ROOT, replayRound } from "./rescore.ts";
+import { demoWeeks, estimateRound, QuestionsFile, recordRound, ROUND_LIMITS, summarize, type FrozenWeeks } from "./eval.ts";
+import { currentFrozen, EVAL_ROOT, replayRound, weeksFile } from "./rescore.ts";
 
 // Usage:
 //   npm run assistant:eval -- freeze                      DATABASE_URL + ROSTERLINE_DEMO_PASSWORD, demo seeded for 2026-12-21
@@ -16,7 +16,8 @@ import { currentFrozen, EVAL_ROOT, replayRound } from "./rescore.ts";
 
 const ROOT = EVAL_ROOT;
 const QUESTIONS = path.join(ROOT, "questions.json");
-const WEEKS = path.join(ROOT, `week-${EVAL_WEEK}.json`);
+/** What freeze writes and estimate reads: the week of the next round. */
+const NEXT_ROUND = Number.POSITIVE_INFINITY;
 const roundDir = (n: number) => path.join(ROOT, `round-${n}`);
 
 const args = process.argv.slice(2);
@@ -27,10 +28,11 @@ const value = (name: string) => {
   return i > 0 ? args[i + 1] : undefined;
 };
 
-function load() {
+function load(round: number) {
   const questions = QuestionsFile.parse(JSON.parse(readFileSync(QUESTIONS, "utf8"))).questions;
-  if (!existsSync(WEEKS)) throw new Error(`${path.relative(process.cwd(), WEEKS)} is missing: run "freeze" first`);
-  const weeks = JSON.parse(readFileSync(WEEKS, "utf8")) as FrozenWeeks;
+  const file = weeksFile(round);
+  if (!existsSync(file)) throw new Error(`${path.relative(process.cwd(), file)} is missing: run "freeze" first`);
+  const weeks = JSON.parse(readFileSync(file, "utf8")) as FrozenWeeks;
   return { questions, weeks };
 }
 
@@ -57,18 +59,19 @@ async function main() {
     try {
       const weeks = await demoWeeks(pool, password);
       mkdirSync(ROOT, { recursive: true });
-      writeFileSync(WEEKS, `${JSON.stringify(weeks, null, 2)}\n`);
-      console.log(`froze ${weeks.weeks.length} locations to ${path.relative(process.cwd(), WEEKS)}`);
+      const file = weeksFile(NEXT_ROUND);
+      writeFileSync(file, `${JSON.stringify(weeks, null, 2)}\n`);
+      console.log(`froze ${weeks.weeks.length} locations to ${path.relative(process.cwd(), file)}`);
     } finally {
       await pool.end();
     }
     return;
   }
 
-  const { questions, weeks } = load();
   const modelIds = models();
-  const estimate = estimateRound(questions, weeks, modelIds);
   if (command === "estimate") {
+    const { questions, weeks } = load(NEXT_ROUND);
+    const estimate = estimateRound(questions, weeks, modelIds);
     for (const m of estimate.models) console.log(`${m.model}: at most ${m.requests} requests; about ${m.inputTokens} input + ${m.outputTokens} output tokens, US$${m.usd.toFixed(4)}`);
     console.log(`total: at most ${estimate.requests} requests; about US$${estimate.usd.toFixed(4)} if each step reads one tool result. The round stops at ${ROUND_LIMITS.maxRequests} requests, or before the next request once spend reaches US$${ROUND_LIMITS.maxUsd}.`);
     return;
@@ -77,7 +80,8 @@ async function main() {
   const round = Number(value("round"));
   if (!Number.isInteger(round) || round < 1) throw new Error("pass --round N");
   const dir = roundDir(round);
-  const frozen = currentFrozen();
+  const { questions, weeks } = load(round);
+  const frozen = currentFrozen(round);
   const around = await tracer();
 
   if (command === "record") {

@@ -8,6 +8,8 @@
 ![stripe](https://img.shields.io/badge/stripe-test%20mode-635bff)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
+**[Open the live demo](https://rosterline-demo.69-62-103-205.sslip.io/)**: pick the manager, the owner or a cook, no sign-up. Everyone shares one copy, the assistant's answers are recorded, and it goes back to the seeded week 15 minutes after the last use.
+
 ![A title card, then a manager signs in; Old Mill shows a host coverage gap and a week over the red line; Pier 9 shows a red rest finding and its shift drawer; the assistant answers from the schedule and a draft is withheld; the week is published with a written reason and exported as a PDF](assets/rosterline.gif)
 
 The recording is the compose demo below, driven in a browser: the seeded week, the rule engine's findings, and assistant answers replayed from evaluation round 1, with no model called (the demo now replays round 3, so its wording differs). The title card at the start and the caption bar were added for the recording, and the last scene is the exported PDF rendered to an image. Video: [assets/rosterline.mp4](assets/rosterline.mp4).
@@ -68,6 +70,8 @@ The demo is fixed on the week of Monday 2026-12-21, because the assistant answer
 - the assistant runs in replay mode on the recorded round: the suggested questions are the recorded ones, and any other question is answered with "this server only replays recorded answers", never sent anywhere.
 
 The recorded answers belong to the seeded week as it is. Once a week is published, or a shift is added, moved or removed, a question whose lookups now return something different from the recording gets the replay refusal ("Why can't I publish this week?" after publishing Pier 9, for example), while one whose lookups still match, such as a person's shifts after a publish, still replays. `docker compose down --volumes`, then `docker compose up`, starts over from the seed.
+
+The [live demo](https://rosterline-demo.69-62-103-205.sslip.io/) is this compose stack behind a proxy that turns off sign-up, invitations and the billing routes.
 
 `node test/smoke/demo.ts` checks a freshly seeded demo over HTTP (publishing Pier 9 first, or asking more than 20 questions within the hour, replayed ones included, makes it fail): all 12 recorded questions come back exactly as `eval/assistant/round-3/results.json` says, an unrecorded one is refused, and the Pier 9 week exports as a PDF. CI runs it against a fresh `docker compose up` on every push to `main` and every pull request.
 
